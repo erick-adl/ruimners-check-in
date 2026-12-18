@@ -312,13 +312,30 @@
 
         .athlete-name {
             flex: 1;
+            min-width: 0;
             font-size: 0.95rem;
             color: #E0E0E0;
+            word-break: break-word;
+        }
+
+        .athlete-meta-col {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+
+        .athlete-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         .athlete-time {
             color: var(--text-muted);
-            font-size: 0.85rem;
+            font-size: 0.72rem;
+            white-space: nowrap;
         }
 
         .check-icon {
@@ -330,9 +347,8 @@
             color: #ff4d4d;
             font-size: 1.1rem;
             cursor: pointer;
-            margin-left: 12px;
             transition: transform 0.2s, color 0.2s;
-            padding: 4px;
+            padding: 2px;
         }
 
         .delete-icon:hover {
@@ -766,6 +782,16 @@
         btnConfirmar.addEventListener('click', fazerCheckin);
         inputAtleta.addEventListener('keypress', (e) => { if (e.key === 'Enter') fazerCheckin(); });
 
+        function formatarDataCurta(timestamp) {
+            if (!timestamp) return '';
+            const d = new Date(timestamp);
+            if (Number.isNaN(d.getTime())) return '';
+            const dia = String(d.getDate()).padStart(2, '0');
+            const mes = String(d.getMonth() + 1).padStart(2, '0');
+            const ano = String(d.getFullYear()).slice(-2);
+            return `${dia}/${mes}/${ano}`;
+        }
+
         // LEITURA EM TEMPO REAL (LISTA)
         const qCheckins = query(collection(db, "checkins"), orderBy("timestamp", "asc"));
         onSnapshot(qCheckins, (snapshot) => {
@@ -777,14 +803,23 @@
                 const id = docSnap.id;
                 total++;
 
+                const dataCurta = formatarDataCurta(dados.timestamp);
+                const dataHoraTexto = dataCurta
+                    ? `${dataCurta} • ${dados.hora || ''}`.trim()
+                    : (dados.hora || '');
+
                 const atletaDiv = document.createElement('div');
                 atletaDiv.className = 'athlete-item';
                 atletaDiv.innerHTML = `
                     <div class="athlete-icon"><i class="fa-regular fa-user"></i></div>
                     <div class="athlete-name">${dados.nome}</div>
-                    <div class="athlete-time">${dados.hora}</div>
-                    <div class="check-icon"><i class="fa-regular fa-circle-check"></i></div>
-                    <div class="delete-icon" title="Remover Check-in"><i class="fa-regular fa-trash-can"></i></div>
+                    <div class="athlete-meta-col">
+                        <div class="athlete-actions">
+                            <div class="check-icon"><i class="fa-regular fa-circle-check"></i></div>
+                            <div class="delete-icon" title="Remover Check-in"><i class="fa-regular fa-trash-can"></i></div>
+                        </div>
+                        <div class="athlete-time">${dataHoraTexto}</div>
+                    </div>
                 `;
 
                 const btnDeletar = atletaDiv.querySelector('.delete-icon');

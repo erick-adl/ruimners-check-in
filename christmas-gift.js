@@ -389,6 +389,52 @@
         color: #d4d4d8;
       }
 
+      /* Botão compacto de presente na lista de atletas confirmados */
+      .athlete-item.rcg-has-gift .athlete-name {
+        flex: 0 1 auto;
+      }
+
+      .athlete-item.rcg-has-gift .athlete-meta-col {
+        margin-left: auto;
+      }
+
+      .rcg-list-gift-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-left: -4px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(220, 38, 38, 0.24), rgba(212, 255, 0, 0.14));
+        border: 1px solid rgba(212, 255, 0, 0.55);
+        color: #D4FF00;
+        font-family: 'Inter', sans-serif;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .rcg-list-gift-btn:hover {
+        background: linear-gradient(135deg, rgba(220, 38, 38, 0.36), rgba(212, 255, 0, 0.24));
+        box-shadow: 0 0 12px rgba(212, 255, 0, 0.28);
+        transform: translateY(-1px);
+      }
+
+      .rcg-list-gift-btn:active {
+        transform: scale(0.95);
+      }
+
+      .rcg-list-gift-icon {
+        width: 15px;
+        height: 15px;
+        display: block;
+        flex-shrink: 0;
+      }
+
       .rcg-particle {
         position: absolute;
         z-index: 6;
@@ -590,7 +636,7 @@
           <div class="rcg-progress-track">
             <div class="rcg-progress-fill" id="rcg-progress-fill"></div>
           </div>
-          <a class="rcg-go-btn" href="${GAME_URL}">ABRIR O JOGO AGORA →</a>
+          <a class="rcg-go-btn" id="rcg-go-btn" href="${GAME_URL}" target="_blank" rel="noopener noreferrer">ABRIR O JOGO AGORA →</a>
         </div>
 
         <button type="button" class="rcg-skip-btn" id="rcg-skip-btn">Agora não, voltar para a lista</button>
@@ -601,6 +647,11 @@
 
     const stageEl = overlayEl.querySelector('#rcg-stage');
     const skipBtn = overlayEl.querySelector('#rcg-skip-btn');
+    const goBtn = overlayEl.querySelector('#rcg-go-btn');
+
+    goBtn.addEventListener('click', function () {
+      closeModal();
+    });
 
     function handleGiftTap() {
       const now = Date.now();
@@ -652,7 +703,15 @@
         });
 
         redirectTimer = setTimeout(function () {
-          window.location.href = GAME_URL;
+          const novaAba = window.open(GAME_URL, '_blank', 'noopener,noreferrer');
+          if (novaAba) {
+            closeModal();
+          } else {
+            // Navegador bloqueou pop-up automático (ex: Safari iOS): destaca o botão direto em nova aba
+            hintEl.textContent = '🎁 Presente aberto! Toque no botão abaixo para jogar:';
+            skipBtn.textContent = 'Voltar para a lista';
+            skipBtn.style.display = 'inline-block';
+          }
         }, REDIRECT_DELAY_MS);
       }
     }
@@ -714,6 +773,7 @@
     });
     redirectWrap.classList.remove('rcg-show');
     progressFill.style.width = '0%';
+    skipBtn.textContent = 'Agora não, voltar para a lista';
     skipBtn.style.display = 'inline-block';
 
     requestAnimationFrame(function () {
@@ -725,6 +785,60 @@
     open: openModal,
     close: closeModal,
   };
+
+  // Adiciona o botão compacto "🎁 Abrir" ao lado direito de cada nome na lista de confirmados
+  function buildMiniGiftIconSvg() {
+    return (
+      '<svg class="rcg-list-gift-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<rect x="3" y="10" width="18" height="11" rx="2" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.2"/>' +
+      '<rect x="2" y="7" width="20" height="4" rx="1.2" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.2"/>' +
+      '<rect x="10.4" y="7" width="3.2" height="14" fill="#fde047"/>' +
+      '<path d="M12,7 C10,3 6,3.5 7.2,6.2 C8,7.4 10.5,7.2 12,7 Z" fill="#fde047"/>' +
+      '<path d="M12,7 C14,3 18,3.5 16.8,6.2 C16,7.4 13.5,7.2 12,7 Z" fill="#fde047"/>' +
+      '<circle cx="12" cy="6.6" r="1.4" fill="#D4FF00"/>' +
+      '</svg>'
+    );
+  }
+
+  function decorateCheckinList() {
+    const lista = document.getElementById('lista-checkin');
+    if (!lista) return;
+    injectStyles();
+
+    const items = lista.querySelectorAll('.athlete-item');
+    items.forEach(function (item) {
+      if (item.querySelector('.rcg-list-gift-btn')) return;
+      const nameEl = item.querySelector('.athlete-name');
+      if (!nameEl) return;
+
+      const link = document.createElement('a');
+      link.className = 'rcg-list-gift-btn';
+      link.href = GAME_URL;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = 'Abrir Ruimners Games em nova aba';
+      link.innerHTML = buildMiniGiftIconSvg() + '<span>Abrir</span>';
+
+      item.classList.add('rcg-has-gift');
+      nameEl.insertAdjacentElement('afterend', link);
+    });
+  }
+
+  function initListObserver() {
+    const lista = document.getElementById('lista-checkin');
+    if (!lista) return;
+    decorateCheckinList();
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(decorateCheckinList);
+      observer.observe(lista, { childList: true });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', initListObserver);
+  } else {
+    initListObserver();
+  }
 
   // Atalho prático para testar o presente sem precisar fazer check-in real: ?testar_presente=1
   try {
