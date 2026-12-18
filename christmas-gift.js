@@ -24,17 +24,82 @@
   let styleInjected = false;
   let overlayEl = null;
   let audioCtx = null;
+  let silentHtmlAudio = null;
+  let iosChannelUnlocked = false;
   let tapCount = 0;
   let lastTapAt = 0;
   let redirectTimer = null;
 
-  function getAudioContext() {
-    if (audioCtx) {
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(function () {});
+  function buildSilentWavDataUri() {
+    if (typeof window.btoa !== 'function') return null;
+    const sampleRate = 8000;
+    const numSamples = 800; // 0.1s de silêncio em PCM 8-bit
+    const buf = new ArrayBuffer(44 + numSamples);
+    const view = new DataView(buf);
+    const bytes = new Uint8Array(buf);
+
+    function writeStr(offset, text) {
+      for (let i = 0; i < text.length; i++) {
+        view.setUint8(offset + i, text.charCodeAt(i));
       }
-      return audioCtx;
     }
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples, true);
+    bytes.fill(0x80, 44);
+
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return 'data:audio/wav;base64,' + window.btoa(binary);
+  }
+
+  function enableIosPlaybackSession() {
+    // 1. iOS 17+ Safari Audio Session API (toca mesmo com a chave do iPhone no silencioso!)
+    try {
+      if (navigator && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch (_) {}
+
+    // 2. Fallback iOS 14-16 e WKWebView (WhatsApp/Instagram): micro WAV silencioso em <audio playsinline>
+    if (iosChannelUnlocked || typeof window.Audio !== 'function') return;
+    try {
+      if (!silentHtmlAudio) {
+        const uri = buildSilentWavDataUri();
+        if (!uri) return;
+        const el = new window.Audio(uri);
+        el.preload = 'auto';
+        el.playsInline = true;
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
+        silentHtmlAudio = el;
+      }
+      const p = silentHtmlAudio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          iosChannelUnlocked = true;
+        }).catch(function () {});
+      } else {
+        iosChannelUnlocked = true;
+      }
+    } catch (_) {}
+  }
+
+  function ensureAudioContext() {
+    if (audioCtx) return audioCtx;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
     try {
@@ -45,50 +110,88 @@
     }
   }
 
-  function playShakeSound(level) {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+  function unlockAudio() {
+    enableIosPlaybackSession();
+    const ctx = ensureAudioContext();
+    if (!ctx) return null;
 
-    // Notas de sininho/chocalho subindo do 1º para o 2º toque
-    const notes = level === 1 ? [587.33, 783.99] : [659.25, 880, 1174.66];
-    notes.forEach(function (freq, idx) {
-      const start = now + idx * 0.055;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.linearRampToValueAtTime(0.14, start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.18);
+    // 1 sample silencioso síncrono dentro do gesto (destrava hardware no Safari/WKWebView)
+    try {
+      const silentBuf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silentBuf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch (_) {}
+
+    if (ctx.state !== 'running') {
+      ctx.resume().catch(function () {});
+    }
+    return ctx;
+  }
+
+  function runWithAudioContext(fn) {
+    const ctx = unlockAudio();
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      fn(ctx);
+      return;
+    }
+    ctx
+      .resume()
+      .then(function () {
+        if (ctx.state === 'running') fn(ctx);
+      })
+      .catch(function () {});
+  }
+
+  // Desbloqueio antecipado no primeiro toque da página (inclusive ao clicar em CONFIRMAR PRESENÇA)
+  window.addEventListener('touchstart', unlockAudio, { passive: true, capture: true });
+  window.addEventListener('touchend', unlockAudio, { passive: true, capture: true });
+  window.addEventListener('click', unlockAudio, { passive: true, capture: true });
+
+  function playShakeSound(level) {
+    runWithAudioContext(function (ctx) {
+      const now = ctx.currentTime;
+      // Notas de sininho/chocalho subindo do 1º para o 2º toque
+      const notes = level === 1 ? [587.33, 783.99] : [659.25, 880, 1174.66];
+      notes.forEach(function (freq, idx) {
+        const start = now + idx * 0.055;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.14, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.18);
+      });
     });
   }
 
   function playOpenFanfare() {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    // Fanfarra natalina cintilante (C5 -> E5 -> G5 -> C6 -> E6)
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
-    notes.forEach(function (freq, idx) {
-      const start = now + idx * 0.075;
-      const dur = idx === notes.length - 1 ? 0.55 : 0.22;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = idx >= 3 ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(freq, start);
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + dur + 0.02);
+    runWithAudioContext(function (ctx) {
+      const now = ctx.currentTime;
+      // Fanfarra natalina cintilante (C5 -> E5 -> G5 -> C6 -> E6)
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+      notes.forEach(function (freq, idx) {
+        const start = now + idx * 0.075;
+        const dur = idx === notes.length - 1 ? 0.55 : 0.22;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx >= 3 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      });
     });
   }
 
