@@ -754,6 +754,9 @@
                 });
                 if (analytics) logEvent(analytics, 'checkin');
                 inputAtleta.value = "";
+                if (window.RuimnersChristmasGift) {
+                    window.RuimnersChristmasGift.open(nome);
+                }
             } catch (e) {
                 console.error("Erro ao adicionar documento: ", e);
                 alert("Erro ao fazer check-in. Tente novamente.");
@@ -940,6 +943,8 @@
             }
         });
     </script>
+    <!-- SURPRESA DE NATAL: para remover depois, basta apagar esta linha e o arquivo christmas-gift.js -->
+    <script src="christmas-gift.js"></script>
 </body>
 
 </html>
