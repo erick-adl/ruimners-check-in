@@ -6,7 +6,25 @@
  */
 
 const STORAGE_ULTIMO_NOME = 'ruimking_ultimo_nome';
+const STORAGE_CODIGO_PREFIXO = 'ruimking_codigo_';
+const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TESSERACT_CDN_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+
+export function gerarCodigoMensal(tamanho = 6, rng = Math.random) {
+    let out = '';
+    for (let i = 0; i < tamanho; i++) {
+        out += ALFABETO_CODIGO[Math.floor(rng() * ALFABETO_CODIGO.length)];
+    }
+    return out;
+}
+
+export function normalizarCodigoMensal(raw) {
+    return String(raw || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 12);
+}
 
 const NOMES_MESES = [
     'JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO',
@@ -410,6 +428,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
     const modalEl = document.getElementById('ruimking-modal');
     const btnFecharModal = document.getElementById('btn-fechar-ruimking-modal');
     const inputNome = document.getElementById('ruimking-nome-input');
+    const inputCodigo = document.getElementById('ruimking-codigo-input');
     const datalistNomes = document.getElementById('ruimking-atletas-sugestoes');
     const dropzoneEl = document.getElementById('ruimking-dropzone');
     const inputFile = document.getElementById('ruimking-file-input');
@@ -557,9 +576,10 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
     function atualizarBotaoEnviar() {
         const temNome = normalizarNomeAtleta(inputNome.value).length >= 2;
+        const temCodigo = !inputCodigo || normalizarCodigoMensal(inputCodigo.value).length >= 4;
         const km = parsearKmTextoUsuario(inputKm.value);
         const kmValido = km !== null && km >= KM_MINIMO_ATIVIDADE && km <= KM_MAXIMO_ATIVIDADE;
-        btnEnviar.disabled = enviando || lendoOcr || !arquivoAtual || !temNome || !kmValido;
+        btnEnviar.disabled = enviando || lendoOcr || !arquivoAtual || !temNome || !temCodigo || !kmValido;
     }
 
     function resetarPrint() {
@@ -585,6 +605,10 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         try {
             const ultimo = localStorage.getItem(STORAGE_ULTIMO_NOME) || '';
             if (ultimo && !inputNome.value) inputNome.value = ultimo;
+            if (inputCodigo) {
+                const codigoSalvoMes = localStorage.getItem(`${STORAGE_CODIGO_PREFIXO}${mesAtual}`) || '';
+                inputCodigo.value = codigoSalvoMes;
+            }
         } catch {
             // ignora
         }
@@ -636,6 +660,19 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         limparFeedback();
         atualizarBotaoEnviar();
     });
+
+    if (inputCodigo) {
+        inputCodigo.addEventListener('input', () => {
+            const pos = inputCodigo.selectionStart;
+            const limpo = normalizarCodigoMensal(inputCodigo.value);
+            if (inputCodigo.value !== limpo) {
+                inputCodigo.value = limpo;
+                if (typeof pos === 'number') inputCodigo.setSelectionRange(pos, pos);
+            }
+            limparFeedback();
+            atualizarBotaoEnviar();
+        });
+    }
 
     inputKm.addEventListener('input', () => {
         limparFeedback();
@@ -719,6 +756,12 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             inputNome.focus();
             return;
         }
+        const codigoInformado = inputCodigo ? normalizarCodigoMensal(inputCodigo.value) : '';
+        if (inputCodigo && codigoInformado.length < 4) {
+            mostrarFeedback('Informe o código do mês enviado no grupo do WhatsApp.', 'erro');
+            inputCodigo.focus();
+            return;
+        }
         if (!arquivoAtual || !hashAtual) {
             mostrarFeedback('Envie o print da sua corrida para contabilizar.', 'erro');
             return;
@@ -766,7 +809,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
             const agoraMs = Date.now();
 
-            // 3. Salva o registro da atividade (com miniatura leve para auditoria no admin)
+            // 3. Salva o registro da atividade (com miniatura leve e código validado pelo Firestore)
             await setDoc(atividadeRef, {
                 atletaId,
                 nome,
@@ -775,6 +818,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 editadoManualmente,
                 printHash: hashAtual,
                 printThumb: thumbAtual || '',
+                codigoAcesso: codigoInformado,
                 criadoEm: agoraMs
             });
 
@@ -786,6 +830,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                     totalKm: novoTotalKm,
                     qtdCorridas: novaQtd,
                     variacao: variacoesPorId.get(atletaId) || 0,
+                    codigoAcesso: codigoInformado,
                     ultimaAtividadeEm: agoraMs
                 },
                 { merge: true }
@@ -800,7 +845,8 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                         {
                             nome: a.nome,
                             totalKm: Number(a.totalKm) || 0,
-                            variacao: variacoesPorId.get(a.id) || 0
+                            variacao: variacoesPorId.get(a.id) || 0,
+                            codigoAcesso: codigoInformado
                         },
                         { merge: true }
                     ).catch(() => {})
@@ -811,6 +857,9 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
             try {
                 localStorage.setItem(STORAGE_ULTIMO_NOME, nome);
+                if (codigoInformado) {
+                    localStorage.setItem(`${STORAGE_CODIGO_PREFIXO}${mesAtual}`, codigoInformado);
+                }
             } catch {
                 // ignora
             }
@@ -830,10 +879,24 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             }, 1400);
         } catch (err) {
             console.error('Erro ao registrar atividade no Ruimking:', err);
-            mostrarFeedback(
-                'Erro ao salvar atividade. Verifique se as regras do Firestore para "ranking_meses" já foram publicadas.',
-                'erro'
-            );
+            const ehPermissao = err?.code === 'permission-denied' || /permission/i.test(String(err?.message || ''));
+            if (ehPermissao) {
+                try {
+                    localStorage.removeItem(`${STORAGE_CODIGO_PREFIXO}${mesAtual}`);
+                } catch {
+                    // ignora
+                }
+                mostrarFeedback(
+                    'Código do mês inválido ou ainda não liberado pelo admin! Confira o código no grupo do WhatsApp.',
+                    'erro'
+                );
+                if (inputCodigo) inputCodigo.focus();
+            } else {
+                mostrarFeedback(
+                    'Erro ao salvar atividade. Verifique sua conexão e tente novamente.',
+                    'erro'
+                );
+            }
             enviando = false;
             btnEnviar.textContent = textoOriginal;
             atualizarBotaoEnviar();

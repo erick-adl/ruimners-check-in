@@ -442,6 +442,53 @@
             border-color: var(--neon);
         }
 
+        .ruimking-code-box {
+            background: #171717;
+            border: 1.5px solid rgba(212, 255, 0, 0.45);
+            border-radius: 12px;
+            padding: 18px 16px;
+            margin: 18px 0 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            text-align: center;
+        }
+
+        .ruimking-code-box__label {
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.85rem;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+        }
+
+        .ruimking-code-box__value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: 0.24em;
+            color: var(--neon);
+            padding: 4px 0;
+        }
+
+        .ruimking-code-box__actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .ruimking-code-box__actions .admin-link {
+            flex: 1;
+            min-width: 130px;
+            justify-content: center;
+        }
+
+        .ruimking-code-feedback {
+            font-size: 0.78rem;
+            color: #4ade80;
+            font-weight: 600;
+        }
+
         .ruimking-atividades-lista {
             display: flex;
             flex-direction: column;
@@ -667,6 +714,34 @@
                     <select id="admin-ruimking-mes" class="ruimking-admin-select" aria-label="Selecionar mês"></select>
                 </div>
 
+                <!-- CÓDIGO MENSAL DO RANKING -->
+                <div class="ruimking-code-box">
+                    <span class="ruimking-code-box__label">CÓDIGO DE ACESSO DO MÊS</span>
+                    <div id="admin-code-empty" class="hidden">
+                        <p class="input-hint" style="margin-bottom: 12px;">
+                            Nenhum código gerado para este mês. Os atletas só conseguem enviar corridas após você gerar o código.
+                        </p>
+                        <button id="btn-gerar-codigo-mes" type="button" class="btn-confirm">
+                            <i class="fa-solid fa-key"></i> GERAR CÓDIGO DE RANKING
+                        </button>
+                    </div>
+                    <div id="admin-code-active" class="hidden">
+                        <div id="admin-code-valor" class="ruimking-code-box__value">------</div>
+                        <div class="ruimking-code-box__actions">
+                            <button id="btn-copiar-codigo-mes" type="button" class="admin-link">
+                                <i class="fa-regular fa-copy"></i> Copiar código
+                            </button>
+                            <button id="btn-copiar-msg-mes" type="button" class="admin-link">
+                                <i class="fa-brands fa-whatsapp"></i> Copiar msg grupo
+                            </button>
+                            <button id="btn-trocar-codigo-mes" type="button" class="admin-link" title="Gera um código novo para este mês">
+                                <i class="fa-solid fa-arrows-rotate"></i> Trocar
+                            </button>
+                        </div>
+                        <span id="admin-code-feedback" class="ruimking-code-feedback hidden"></span>
+                    </div>
+                </div>
+
                 <div class="contador-box">
                     <span>ATLETAS NO MÊS</span>
                     <strong id="admin-ruimking-atletas">0</strong>
@@ -728,7 +803,7 @@
         import { getFirestore, collection, onSnapshot, deleteDoc, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, Timestamp, documentId } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, signOut, onAuthStateChanged, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
         import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-storage.js";
-        import { arredondarKm, formatarKm, formatarNomeMes, obterChaveMesAtual } from "./ruimking.js";
+        import { arredondarKm, formatarKm, formatarNomeMes, gerarCodigoMensal, obterChaveMesAtual } from "./ruimking.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDjoyE7GUNrwvo_5LflUn-1Go4ovHisAKk",
@@ -881,8 +956,79 @@
             const listaEl = document.getElementById('admin-ruimking-lista');
             const lightboxEl = document.getElementById('admin-print-lightbox');
             const lightboxImg = document.getElementById('admin-print-lightbox-img');
+            const codeEmptyEl = document.getElementById('admin-code-empty');
+            const codeActiveEl = document.getElementById('admin-code-active');
+            const codeValorEl = document.getElementById('admin-code-valor');
+            const codeFeedbackEl = document.getElementById('admin-code-feedback');
+            const btnGerarCodigo = document.getElementById('btn-gerar-codigo-mes');
+            const btnCopiarCodigo = document.getElementById('btn-copiar-codigo-mes');
+            const btnCopiarMsg = document.getElementById('btn-copiar-msg-mes');
+            const btnTrocarCodigo = document.getElementById('btn-trocar-codigo-mes');
 
             lightboxEl.addEventListener('click', () => lightboxEl.classList.add('hidden'));
+
+            let codigoMesAtual = '';
+
+            function mostrarFeedbackCodigo(texto) {
+                codeFeedbackEl.textContent = texto;
+                codeFeedbackEl.classList.remove('hidden');
+                setTimeout(() => codeFeedbackEl.classList.add('hidden'), 2500);
+            }
+
+            async function salvarNovoCodigoDoMes(mesKey) {
+                const novoCodigo = gerarCodigoMensal(6);
+                await setDoc(doc(db, 'ranking_meses', mesKey), {
+                    codigo: novoCodigo,
+                    criadoEm: Date.now(),
+                    criadoPor: auth.currentUser?.email || 'admin'
+                }, { merge: true });
+                return novoCodigo;
+            }
+
+            btnGerarCodigo.addEventListener('click', async () => {
+                const mesKey = selectMes.value;
+                btnGerarCodigo.disabled = true;
+                try {
+                    await salvarNovoCodigoDoMes(mesKey);
+                    mostrarFeedbackCodigo('✔ Código gerado e salvo no Firestore!');
+                } catch (erro) {
+                    console.error('Erro ao gerar código do ranking:', erro);
+                    alert('Não foi possível gerar o código. Verifique se as regras do Firestore para ranking_meses foram atualizadas.');
+                } finally {
+                    btnGerarCodigo.disabled = false;
+                }
+            });
+
+            btnTrocarCodigo.addEventListener('click', async () => {
+                const mesKey = selectMes.value;
+                if (!confirm(`Gerar um NOVO código para ${formatarNomeMes(mesKey)}? O código anterior deixará de funcionar imediatamente.`)) {
+                    return;
+                }
+                btnTrocarCodigo.disabled = true;
+                try {
+                    await salvarNovoCodigoDoMes(mesKey);
+                    mostrarFeedbackCodigo('✔ Novo código gerado!');
+                } catch (erro) {
+                    console.error('Erro ao trocar código:', erro);
+                    alert('Não foi possível trocar o código.');
+                } finally {
+                    btnTrocarCodigo.disabled = false;
+                }
+            });
+
+            btnCopiarCodigo.addEventListener('click', async () => {
+                if (!codigoMesAtual) return;
+                try { await navigator.clipboard.writeText(codigoMesAtual); } catch {}
+                mostrarFeedbackCodigo(`✔ Código ${codigoMesAtual} copiado!`);
+            });
+
+            btnCopiarMsg.addEventListener('click', async () => {
+                if (!codigoMesAtual) return;
+                const urlSite = `${window.location.origin}${window.location.pathname.replace(/admin\.html$/, '')}`;
+                const msg = `🏆 O *Ruimking de ${formatarNomeMes(selectMes.value)}* está aberto!\n\n🔑 Código do mês: *${codigoMesAtual}*\n\nSuba o print das suas corridas e some seus km aqui 👉 ${urlSite}`;
+                try { await navigator.clipboard.writeText(msg); } catch {}
+                mostrarFeedbackCodigo('✔ Mensagem pronta copiada! Cole no grupo do WhatsApp.');
+            });
 
             // Popula seletor com o mês atual e os últimos 5 meses
             const agora = new Date();
@@ -896,6 +1042,7 @@
                 selectMes.appendChild(opt);
             }
 
+            let unsubCodigo = null;
             let unsubAtletas = null;
             let unsubAtividades = null;
 
@@ -908,8 +1055,23 @@
             }
 
             function assinarMes(mesKey) {
+                if (unsubCodigo) unsubCodigo();
                 if (unsubAtletas) unsubAtletas();
                 if (unsubAtividades) unsubAtividades();
+
+                unsubCodigo = onSnapshot(doc(db, 'ranking_meses', mesKey), (snap) => {
+                    const codigo = snap.exists() ? (snap.data()?.codigo || '') : '';
+                    codigoMesAtual = codigo;
+                    if (codigo) {
+                        codeValorEl.textContent = codigo;
+                        codeEmptyEl.classList.add('hidden');
+                        codeActiveEl.classList.remove('hidden');
+                    } else {
+                        codeValorEl.textContent = '------';
+                        codeActiveEl.classList.add('hidden');
+                        codeEmptyEl.classList.remove('hidden');
+                    }
+                });
 
                 unsubAtletas = onSnapshot(collection(db, 'ranking_meses', mesKey, 'atletas'), (snap) => {
                     let somaKm = 0;

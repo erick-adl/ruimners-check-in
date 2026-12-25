@@ -673,6 +673,14 @@
             border-color: var(--neon);
         }
 
+        .ruimking-code-input {
+            text-transform: uppercase;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+            font-weight: 700;
+            letter-spacing: 0.22em;
+            text-align: center;
+        }
+
         .ruimking-field-hint {
             display: block;
             margin-top: 5px;
@@ -1288,6 +1296,15 @@
                     placeholder="Digite seu nome e sobrenome" autocomplete="name" maxlength="60">
                 <datalist id="ruimking-atletas-sugestoes"></datalist>
                 <span class="ruimking-field-hint">Mantenha sempre o mesmo nome para somar seus km no mês.</span>
+            </div>
+
+            <div class="ruimking-field">
+                <div class="ruimking-field-head">
+                    <label for="ruimking-codigo-input">CÓDIGO DO MÊS</label>
+                </div>
+                <input type="text" id="ruimking-codigo-input" class="ruimking-code-input"
+                    placeholder="EX: K7M4P9" autocomplete="off" autocapitalize="characters" maxlength="12">
+                <span class="ruimking-field-hint">Peça o código deste mês no grupo dos Ruímners.</span>
             </div>
 
             <div id="ruimking-dropzone" class="ruimking-dropzone">
