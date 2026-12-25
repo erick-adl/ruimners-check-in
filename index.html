@@ -357,6 +357,472 @@
         }
 
         /* Card Fixo de Acesso ao Jogo RUIMNERS */
+        /* ==========================================
+           RUIMKING DO MÊS (Card + Modal de Envio)
+           ========================================== */
+        .ruimking-card {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .ruimking-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .ruimking-title-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .ruimking-title {
+            color: var(--neon);
+            font-family: 'Oswald', sans-serif;
+            font-style: italic;
+            font-size: 1.35rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.4px;
+            line-height: 1.1;
+        }
+
+        .ruimking-mes-label {
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            padding-left: 28px;
+        }
+
+        .btn-ruimking-new {
+            background-color: var(--neon);
+            color: #000000;
+            border: none;
+            border-radius: 999px;
+            padding: 8px 13px;
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: transform 0.14s ease, opacity 0.2s;
+        }
+
+        .btn-ruimking-new:active {
+            transform: scale(0.96);
+            opacity: 0.85;
+        }
+
+        .ruimking-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .ruimking-row {
+            display: grid;
+            grid-template-columns: 36px minmax(0, 1fr) 1px auto 44px;
+            align-items: center;
+            gap: 8px;
+            background: #171717;
+            border: 1px solid #242424;
+            border-radius: 9px;
+            padding: 7px 10px 7px 7px;
+        }
+
+        .ruimking-row--leader {
+            border-color: rgba(212, 255, 0, 0.45);
+            background: linear-gradient(90deg, rgba(212, 255, 0, 0.08) 0%, #171717 55%);
+        }
+
+        .ruimking-pos {
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 700;
+        }
+
+        .ruimking-pos--1 {
+            background: var(--neon);
+            color: #000000;
+        }
+
+        .ruimking-pos--2 {
+            background: #b5b5b5;
+            color: #000000;
+        }
+
+        .ruimking-pos--3 {
+            background: #c58245;
+            color: #000000;
+        }
+
+        .ruimking-pos--other {
+            background: #242424;
+            color: #e0e0e0;
+        }
+
+        .ruimking-athlete {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .ruimking-crown {
+            color: var(--neon);
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }
+
+        .ruimking-athlete-name {
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: #f3f3f3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ruimking-divider {
+            height: 18px;
+            background: #2d2d2d;
+        }
+
+        .ruimking-km {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #f5f5f5;
+            white-space: nowrap;
+        }
+
+        .ruimking-km i {
+            color: var(--neon);
+            font-size: 0.8rem;
+        }
+
+        .ruimking-delta-col {
+            text-align: right;
+        }
+
+        .ruimking-delta {
+            font-size: 0.76rem;
+            font-weight: 700;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .ruimking-delta--up {
+            color: #22c55e;
+        }
+
+        .ruimking-delta--down {
+            color: #ef4444;
+        }
+
+        .ruimking-delta--flat {
+            color: #666666;
+        }
+
+        .btn-ruimking-more {
+            width: 100%;
+            background: transparent;
+            color: var(--neon);
+            border: 1.5px solid var(--neon);
+            border-radius: 999px;
+            padding: 9px 14px;
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.9rem;
+            letter-spacing: 0.8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.18s ease;
+        }
+
+        .btn-ruimking-more:hover {
+            background: rgba(212, 255, 0, 0.08);
+        }
+
+        .ruimking-empty {
+            text-align: center;
+            padding: 18px 10px;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+
+        .ruimking-empty i {
+            font-size: 1.6rem;
+            color: var(--neon);
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        /* Modal de Envio do Print (fiel ao mockup enviar_corrida.jpeg) */
+        .ruimking-modal-card {
+            position: relative;
+            width: 100%;
+            max-width: 390px;
+            max-height: 92vh;
+            overflow-y: auto;
+            background: #0b0b0b;
+            border: 1.5px solid var(--neon);
+            border-radius: 18px;
+            padding: 24px 20px 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 28px rgba(212, 255, 0, 0.14);
+        }
+
+        .ruimking-modal-close {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: transparent;
+            border: none;
+            color: var(--neon);
+            font-size: 1.35rem;
+            cursor: pointer;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.15s;
+        }
+
+        .ruimking-modal-close:hover {
+            background: rgba(212, 255, 0, 0.12);
+        }
+
+        .ruimking-modal-hero-icon {
+            color: var(--neon);
+            font-size: 2.3rem;
+            margin-bottom: 10px;
+        }
+
+        .ruimking-modal-headline {
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1.32;
+            color: #ffffff;
+            margin-bottom: 16px;
+        }
+
+        .ruimking-modal-headline span {
+            color: var(--neon);
+            font-style: italic;
+        }
+
+        .ruimking-field {
+            text-align: left;
+            margin-bottom: 14px;
+        }
+
+        .ruimking-field-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .ruimking-field label {
+            color: var(--neon);
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.92rem;
+            letter-spacing: 0.5px;
+        }
+
+        .ruimking-field input {
+            width: 100%;
+            background: #171717;
+            border: 1px solid #333;
+            border-radius: 10px;
+            color: #ffffff;
+            padding: 12px 14px;
+            font-size: 1rem;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .ruimking-field input:focus {
+            border-color: var(--neon);
+        }
+
+        .ruimking-field-hint {
+            display: block;
+            margin-top: 5px;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+        }
+
+        .ruimking-dropzone {
+            border: 1.5px dashed rgba(255, 255, 255, 0.45);
+            border-radius: 14px;
+            background: #131313;
+            padding: 20px 14px;
+            margin-bottom: 14px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .ruimking-dropzone:hover,
+        .ruimking-dropzone.dragover {
+            border-color: var(--neon);
+            background: #181a10;
+        }
+
+        .ruimking-dropzone-icon {
+            color: var(--neon);
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+        }
+
+        .ruimking-dropzone-title {
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 4px;
+        }
+
+        .ruimking-dropzone-sub {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+
+        .ruimking-preview-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ruimking-preview-img {
+            max-width: 100%;
+            max-height: 170px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .ruimking-trocar-btn {
+            background: #222;
+            color: #e0e0e0;
+            border: 1px solid #3d3d3d;
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .ruimking-ocr-status {
+            background: #171717;
+            border: 1px solid #2b2b2b;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.8rem;
+            color: #d8d8d8;
+            line-height: 1.4;
+            margin-bottom: 12px;
+            text-align: left;
+        }
+
+        .ruimking-ocr-status i {
+            color: var(--neon);
+            margin-right: 4px;
+        }
+
+        .ruimking-km-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .ruimking-km-badge--ok {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+
+        .ruimking-km-badge--manual {
+            background: rgba(250, 204, 21, 0.16);
+            color: #fde047;
+        }
+
+        .ruimking-feedback {
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            line-height: 1.35;
+        }
+
+        .ruimking-feedback--erro {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fca5a5;
+        }
+
+        .ruimking-feedback--sucesso {
+            background: rgba(34, 197, 94, 0.16);
+            border: 1px solid rgba(34, 197, 94, 0.45);
+            color: #86efac;
+        }
+
+        .btn-ruimking-submit {
+            width: 100%;
+            background-color: var(--neon);
+            color: #000000;
+            border: none;
+            border-radius: 12px;
+            padding: 14px;
+            font-family: 'Oswald', sans-serif;
+            font-style: italic;
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.14s;
+        }
+
+        .btn-ruimking-submit:active {
+            transform: scale(0.98);
+        }
+
+        .btn-ruimking-submit:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        /* Card Fixo de Acesso ao Jogo RUIMNERS */
         .game-banner-card {
             display: flex;
             align-items: center;
@@ -722,6 +1188,31 @@
             </div>
         </section>
 
+        <!-- RUIMKING DO MÊS (Ranking Mensal de KM) -->
+        <section class="card ruimking-card" id="cardRuimking">
+            <div class="ruimking-header">
+                <div class="ruimking-title-wrap">
+                    <h2 class="ruimking-title">
+                        <i class="fa-solid fa-trophy"></i> RUIMKING DO MÊS
+                    </h2>
+                    <span id="ruimking-mes-label" class="ruimking-mes-label">CARREGANDO...</span>
+                </div>
+                <button id="btn-abrir-ruimking-modal" class="btn-ruimking-new" type="button">
+                    <i class="fa-solid fa-person-running"></i> REGISTRAR NOVA ATIVIDADE
+                </button>
+            </div>
+
+            <div class="ruimking-list" id="ruimking-lista">
+                <div class="ruimking-empty">
+                    <p>Carregando ranking do mês...</p>
+                </div>
+            </div>
+
+            <button id="btn-ruimking-ver-mais" class="btn-ruimking-more hidden" type="button">
+                VER MAIS <i class="fa-solid fa-chevron-down"></i>
+            </button>
+        </section>
+
         <!-- ACESSO FIXO AO JOGO DOS RUIMNERS -->
         <a id="btn-ruimners-game" href="https://ruimners-games.web.app" target="_blank" rel="noopener noreferrer"
             class="game-banner-card" aria-label="Entre no jogo dos Ruimners">
@@ -774,11 +1265,71 @@
         </div>
     </div>
 
+    <!-- MODAL: ENVIAR CORRIDA PARA O RUIMKING DO MÊS -->
+    <div id="ruimking-modal" class="modal-overlay hidden">
+        <div class="ruimking-modal-card" role="dialog" aria-modal="true" aria-labelledby="ruimking-modal-title">
+            <button id="btn-fechar-ruimking-modal" class="ruimking-modal-close" type="button" aria-label="Fechar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="ruimking-modal-hero-icon" aria-hidden="true">
+                <i class="fa-solid fa-person-running"></i>
+            </div>
+
+            <h3 id="ruimking-modal-title" class="ruimking-modal-headline">
+                Envie o print da sua corrida<br>para contabilizar no<br><span>Ruimking do mês!</span>
+            </h3>
+
+            <div class="ruimking-field">
+                <div class="ruimking-field-head">
+                    <label for="ruimking-nome-input">NOME DO ATLETA</label>
+                </div>
+                <input type="text" id="ruimking-nome-input" list="ruimking-atletas-sugestoes"
+                    placeholder="Digite seu nome e sobrenome" autocomplete="name" maxlength="60">
+                <datalist id="ruimking-atletas-sugestoes"></datalist>
+                <span class="ruimking-field-hint">Mantenha sempre o mesmo nome para somar seus km no mês.</span>
+            </div>
+
+            <div id="ruimking-dropzone" class="ruimking-dropzone">
+                <div id="ruimking-dropzone-instrucao">
+                    <div class="ruimking-dropzone-icon"><i class="fa-solid fa-arrow-up-from-bracket"></i></div>
+                    <div class="ruimking-dropzone-title">Selecionar arquivo</div>
+                    <div class="ruimking-dropzone-sub">Envie o print do seu aplicativo<br>(ex: Strava, Garmin, etc.)</div>
+                </div>
+                <div id="ruimking-preview-wrap" class="ruimking-preview-wrap hidden">
+                    <img id="ruimking-preview-img" class="ruimking-preview-img" alt="Preview do print da corrida">
+                    <button id="btn-ruimking-trocar-print" class="ruimking-trocar-btn" type="button">
+                        <i class="fa-solid fa-rotate"></i> Trocar print
+                    </button>
+                </div>
+                <input type="file" id="ruimking-file-input" accept="image/*" class="hidden">
+            </div>
+
+            <div id="ruimking-ocr-status" class="ruimking-ocr-status hidden"></div>
+
+            <div id="ruimking-km-group" class="ruimking-field hidden">
+                <div class="ruimking-field-head">
+                    <label for="ruimking-km-input">DISTÂNCIA DA CORRIDA (KM)</label>
+                    <span id="ruimking-km-badge" class="ruimking-km-badge"></span>
+                </div>
+                <input type="text" id="ruimking-km-input" inputmode="decimal" placeholder="Ex: 10,42" maxlength="8">
+                <span class="ruimking-field-hint">Confira o valor lido no print e ajuste se necessário.</span>
+            </div>
+
+            <div id="ruimking-feedback" class="ruimking-feedback hidden"></div>
+
+            <button id="btn-ruimking-enviar" class="btn-ruimking-submit" type="button" disabled>
+                ENVIAR
+            </button>
+        </div>
+    </div>
+
     <!-- FIREBASE SCRIPT -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, query, orderBy, setDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, getDoc, query, orderBy, setDoc, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAnalytics, logEvent } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-analytics.js";
+        import { initRuimking } from "./ruimking.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDjoyE7GUNrwvo_5LflUn-1Go4ovHisAKk",
@@ -1060,6 +1611,14 @@
                 if (analytics) logEvent(analytics, 'open_game');
             });
         }
+
+        // RUIMKING DO MÊS (Ranking Mensal com OCR de print)
+        initRuimking({
+            db,
+            firestoreApi: { collection, doc, getDoc, onSnapshot, setDoc },
+            analytics,
+            logEvent
+        });
 
         // COMPARTILHAR LISTA COMO IMAGEM
         const btnCompartilharFoto = document.getElementById('btnCompartilharFoto');

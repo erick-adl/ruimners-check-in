@@ -418,6 +418,139 @@
             font-size: 0.9rem;
             padding: 8px 0;
         }
+        /* Aba Ruimking no Admin */
+        .ruimking-admin-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .ruimking-admin-select {
+            background: #1A1A1A;
+            color: var(--text-main);
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .ruimking-admin-select:focus {
+            border-color: var(--neon);
+        }
+
+        .ruimking-atividades-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .ruimking-ativ-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #171717;
+            border: 1px solid #262626;
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .ruimking-ativ-thumb {
+            width: 52px;
+            height: 64px;
+            border-radius: 6px;
+            object-fit: cover;
+            border: 1px solid #333;
+            background: #000;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .ruimking-ativ-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .ruimking-ativ-topo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ruimking-ativ-nome {
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #fff;
+        }
+
+        .ruimking-ativ-km {
+            color: var(--neon);
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.95rem;
+        }
+
+        .ruimking-tag {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+
+        .ruimking-tag--ocr {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+
+        .ruimking-tag--manual {
+            background: rgba(250, 204, 21, 0.16);
+            color: #fde047;
+        }
+
+        .ruimking-ativ-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .btn-ativ-delete {
+            background: rgba(255, 77, 77, 0.14);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 77, 77, 0.35);
+            border-radius: 8px;
+            padding: 8px 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+            transition: background 0.15s;
+        }
+
+        .btn-ativ-delete:hover {
+            background: rgba(255, 77, 77, 0.28);
+        }
+
+        .print-lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.88);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 2000;
+        }
+
+        .print-lightbox img {
+            max-width: 100%;
+            max-height: 88vh;
+            border-radius: 10px;
+            border: 1.5px solid var(--neon);
+        }
     </style>
 </head>
 
@@ -465,6 +598,7 @@
                 <button class="admin-tab active" data-aba="aba-desafio"><i class="fa-solid fa-bullhorn"></i> DESAFIO</button>
                 <button class="admin-tab" data-aba="aba-localizacao"><i class="fa-solid fa-map-location-dot"></i> LOCALIZAÇÃO</button>
                 <button class="admin-tab" data-aba="aba-checkins"><i class="fa-solid fa-user-group"></i> CHECK-INS</button>
+                <button class="admin-tab" data-aba="aba-ruimking"><i class="fa-solid fa-trophy"></i> RUIMKING</button>
                 <button class="admin-tab" data-aba="aba-acessos"><i class="fa-solid fa-chart-line"></i> ACESSOS</button>
             </nav>
 
@@ -526,6 +660,34 @@
                 </div>
             </section>
 
+            <!-- ABA: RUIMKING (Auditoria de prints e atividades do mês) -->
+            <section id="aba-ruimking" class="card admin-aba hidden">
+                <div class="ruimking-admin-bar">
+                    <span class="dias-lista-titulo" style="margin: 0;">AUDITORIA DO RUIMKING</span>
+                    <select id="admin-ruimking-mes" class="ruimking-admin-select" aria-label="Selecionar mês"></select>
+                </div>
+
+                <div class="contador-box">
+                    <span>ATLETAS NO MÊS</span>
+                    <strong id="admin-ruimking-atletas">0</strong>
+                </div>
+                <div class="contador-box">
+                    <span>TOTAL DE KM DO GRUPO</span>
+                    <strong id="admin-ruimking-km">0,0 km</strong>
+                </div>
+                <div class="contador-box">
+                    <span>ATIVIDADES ENVIADAS</span>
+                    <strong id="admin-ruimking-atividades-count">0</strong>
+                </div>
+
+                <div class="dias-lista">
+                    <span class="dias-lista-titulo">ATIVIDADES RECENTES (CLIQUE NO PRINT PARA AMPLIAR)</span>
+                    <div id="admin-ruimking-lista" class="ruimking-atividades-lista">
+                        <span class="input-hint">Carregando atividades...</span>
+                    </div>
+                </div>
+            </section>
+
             <!-- ABA: ACESSOS -->
             <section id="aba-acessos" class="card admin-aba hidden">
                 <div class="contador-box">
@@ -555,12 +717,18 @@
         </div>
     </div>
 
+    <!-- LIGHTBOX DE PRINT (RUIMKING ADMIN) -->
+    <div id="admin-print-lightbox" class="print-lightbox hidden" title="Clique para fechar">
+        <img id="admin-print-lightbox-img" alt="Print ampliado da atividade">
+    </div>
+
     <!-- FIREBASE SCRIPT -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
         import { getFirestore, collection, onSnapshot, deleteDoc, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, Timestamp, documentId } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, signOut, onAuthStateChanged, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
         import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-storage.js";
+        import { arredondarKm, formatarKm, formatarNomeMes, obterChaveMesAtual } from "./ruimking.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDjoyE7GUNrwvo_5LflUn-1Go4ovHisAKk",
@@ -699,6 +867,138 @@
             });
 
             iniciarAcessos();
+            iniciarRuimkingAdmin();
+        }
+
+        // ==========================================
+        //  RUIMKING DO MÊS (Auditoria & Exclusão)
+        // ==========================================
+        function iniciarRuimkingAdmin() {
+            const selectMes = document.getElementById('admin-ruimking-mes');
+            const countAtletasEl = document.getElementById('admin-ruimking-atletas');
+            const totalKmEl = document.getElementById('admin-ruimking-km');
+            const countAtivEl = document.getElementById('admin-ruimking-atividades-count');
+            const listaEl = document.getElementById('admin-ruimking-lista');
+            const lightboxEl = document.getElementById('admin-print-lightbox');
+            const lightboxImg = document.getElementById('admin-print-lightbox-img');
+
+            lightboxEl.addEventListener('click', () => lightboxEl.classList.add('hidden'));
+
+            // Popula seletor com o mês atual e os últimos 5 meses
+            const agora = new Date();
+            selectMes.innerHTML = '';
+            for (let i = 0; i < 6; i++) {
+                const d = new Date(agora.getFullYear(), agora.getMonth() - i, 1);
+                const chave = obterChaveMesAtual(d);
+                const opt = document.createElement('option');
+                opt.value = chave;
+                opt.textContent = formatarNomeMes(chave);
+                selectMes.appendChild(opt);
+            }
+
+            let unsubAtletas = null;
+            let unsubAtividades = null;
+
+            function escapar(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function assinarMes(mesKey) {
+                if (unsubAtletas) unsubAtletas();
+                if (unsubAtividades) unsubAtividades();
+
+                unsubAtletas = onSnapshot(collection(db, 'ranking_meses', mesKey, 'atletas'), (snap) => {
+                    let somaKm = 0;
+                    snap.forEach((d) => { somaKm += Number(d.data().totalKm) || 0; });
+                    countAtletasEl.textContent = snap.size;
+                    totalKmEl.textContent = formatarKm(somaKm, 1);
+                });
+
+                const qAtiv = query(
+                    collection(db, 'ranking_meses', mesKey, 'atividades'),
+                    orderBy('criadoEm', 'desc'),
+                    limit(60)
+                );
+                unsubAtividades = onSnapshot(qAtiv, (snap) => {
+                    countAtivEl.textContent = snap.size;
+                    listaEl.innerHTML = '';
+                    if (snap.empty) {
+                        listaEl.innerHTML = '<span class="input-hint">Nenhuma atividade registrada neste mês.</span>';
+                        return;
+                    }
+
+                    snap.forEach((docSnap) => {
+                        const a = docSnap.data();
+                        const dataHora = a.criadoEm
+                            ? new Date(a.criadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                            : '';
+                        const tagHtml = a.editadoManualmente
+                            ? `<span class="ruimking-tag ruimking-tag--manual" title="OCR leu: ${a.kmDetectadoOcr ?? 'nada'}">Editado</span>`
+                            : '<span class="ruimking-tag ruimking-tag--ocr">OCR ✔</span>';
+
+                        const item = document.createElement('div');
+                        item.className = 'ruimking-ativ-item';
+                        item.innerHTML = `
+                            ${a.printThumb ? `<img src="${a.printThumb}" class="ruimking-ativ-thumb" alt="Print de ${escapar(a.nome)}">` : ''}
+                            <div class="ruimking-ativ-info">
+                                <div class="ruimking-ativ-topo">
+                                    <span class="ruimking-ativ-nome">${escapar(a.nome)}</span>
+                                    <span class="ruimking-ativ-km">+${formatarKm(a.km, 2)}</span>
+                                    ${tagHtml}
+                                </div>
+                                <div class="ruimking-ativ-meta">${dataHora}${a.kmDetectadoOcr != null && a.editadoManualmente ? ` · OCR original: ${formatarKm(a.kmDetectadoOcr, 2)}` : ''}</div>
+                            </div>
+                            <button type="button" class="btn-ativ-delete" title="Excluir atividade e estornar km">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        `;
+
+                        const thumb = item.querySelector('.ruimking-ativ-thumb');
+                        if (thumb) {
+                            thumb.addEventListener('click', () => {
+                                lightboxImg.src = a.printThumb;
+                                lightboxEl.classList.remove('hidden');
+                            });
+                        }
+
+                        const btnDel = item.querySelector('.btn-ativ-delete');
+                        btnDel.addEventListener('click', async () => {
+                            if (!confirm(`Excluir atividade de ${formatarKm(a.km, 2)} de ${a.nome} e estornar do ranking?`)) {
+                                return;
+                            }
+                            btnDel.disabled = true;
+                            try {
+                                await deleteDoc(doc(db, 'ranking_meses', mesKey, 'atividades', docSnap.id));
+                                const atletaRef = doc(db, 'ranking_meses', mesKey, 'atletas', a.atletaId);
+                                const atletaSnap = await getDoc(atletaRef);
+                                if (atletaSnap.exists()) {
+                                    const atual = atletaSnap.data();
+                                    const novoTotal = arredondarKm(Math.max(0, (Number(atual.totalKm) || 0) - (Number(a.km) || 0)));
+                                    const novaQtd = Math.max(0, (Number(atual.qtdCorridas) || 1) - 1);
+                                    if (novoTotal <= 0 || novaQtd <= 0) {
+                                        await deleteDoc(atletaRef);
+                                    } else {
+                                        await setDoc(atletaRef, { totalKm: novoTotal, qtdCorridas: novaQtd }, { merge: true });
+                                    }
+                                }
+                            } catch (erro) {
+                                console.error('Erro ao excluir atividade:', erro);
+                                alert('Não foi possível excluir a atividade. Verifique as regras do Firestore.');
+                                btnDel.disabled = false;
+                            }
+                        });
+
+                        listaEl.appendChild(item);
+                    });
+                });
+            }
+
+            selectMes.addEventListener('change', () => assinarMes(selectMes.value));
+            assinarMes(selectMes.value);
         }
 
         // ==========================================
