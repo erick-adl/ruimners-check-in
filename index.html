@@ -727,10 +727,11 @@
             class="game-banner-card" aria-label="Entre no jogo dos Ruimners">
             <div class="game-banner-icon" aria-hidden="true">
                 <svg viewBox="0 0 64 46" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M18 11C13.5 11 10.6 13.8 9.2 18.2L5.5 31.2C4.3 35.4 6.7 39.8 10.8 40.4C13.6 40.8 16.2 39.1 17.8 36.4L21.2 30.8C22 29.5 23.4 28.8 25 28.8H39C40.6 28.8 42 29.5 42.8 30.8L46.2 36.4C47.8 39.1 50.4 40.8 53.2 40.4C57.3 39.8 59.7 35.4 58.5 31.2L54.8 18.2C53.4 13.8 50.5 11 46 11C42.2 11 40.5 13 36.5 13H27.5C23.5 13 21.8 11 18 11Z"
+                    <path
+                        d="M18 11C13.5 11 10.6 13.8 9.2 18.2L5.5 31.2C4.3 35.4 6.7 39.8 10.8 40.4C13.6 40.8 16.2 39.1 17.8 36.4L21.2 30.8C22 29.5 23.4 28.8 25 28.8H39C40.6 28.8 42 29.5 42.8 30.8L46.2 36.4C47.8 39.1 50.4 40.8 53.2 40.4C57.3 39.8 59.7 35.4 58.5 31.2L54.8 18.2C53.4 13.8 50.5 11 46 11C42.2 11 40.5 13 36.5 13H27.5C23.5 13 21.8 11 18 11Z"
                         stroke="#D4FF00" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-                    <path d="M19.5 17.5V25.5M15.5 21.5H23.5"
-                        stroke="#D4FF00" stroke-width="3.2" stroke-linecap="round" />
+                    <path d="M19.5 17.5V25.5M15.5 21.5H23.5" stroke="#D4FF00" stroke-width="3.2"
+                        stroke-linecap="round" />
                     <circle cx="44.5" cy="17.5" r="2.2" fill="#D4FF00" />
                     <circle cx="44.5" cy="25.5" r="2.2" fill="#D4FF00" />
                     <circle cx="40.5" cy="21.5" r="2.2" fill="#D4FF00" />
@@ -739,7 +740,7 @@
             </div>
             <div class="game-banner-divider" aria-hidden="true"></div>
             <div class="game-banner-text">
-                <div class="game-banner-title">ENTRE NO JOGO<br>DOS RUIMNERS.</div>
+                <div class="game-banner-title">ENTRE NO JOGO<br>DOS RUIMNERS</div>
                 <div class="game-banner-sub">É só clicar!</div>
             </div>
             <i class="fa-solid fa-chevron-right game-banner-chevron" aria-hidden="true"></i>
@@ -843,14 +844,14 @@
 
         function pingOnline() {
             if (document.visibilityState !== 'visible') return;
-            setDoc(docOnline, { ultimoPing: serverTimestamp() }).catch(() => {});
+            setDoc(docOnline, { ultimoPing: serverTimestamp() }).catch(() => { });
         }
 
         registrarVisita();
         pingOnline();
         setInterval(pingOnline, 60 * 1000);
         document.addEventListener('visibilitychange', pingOnline);
-        window.addEventListener('pagehide', () => { deleteDoc(docOnline).catch(() => {}); });
+        window.addEventListener('pagehide', () => { deleteDoc(docOnline).catch(() => { }); });
 
         const inputAtleta = document.getElementById('atleta-input');
         const btnConfirmar = document.getElementById('btn-confirmar');
