@@ -392,6 +392,12 @@
             line-height: 1.1;
         }
 
+        .ruimking-share-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+
         .ruimking-share-btn {
             background: none;
             border: none;
@@ -409,6 +415,89 @@
             color: var(--neon);
         }
 
+        .ruimking-share-popover {
+            position: absolute;
+            top: calc(100% + 10px);
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            width: 176px;
+            background: #141414;
+            border: 1px solid var(--neon);
+            border-radius: 12px;
+            padding: 9px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78), 0 0 14px rgba(212, 255, 0, 0.14);
+            font-family: 'Inter', sans-serif;
+            font-style: normal;
+            text-transform: none;
+            letter-spacing: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .ruimking-share-popover::before {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: #141414;
+            border-left: 1px solid var(--neon);
+            border-top: 1px solid var(--neon);
+            transform: translateX(-50%) rotate(45deg);
+        }
+
+        .ruimking-share-popover__title {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-align: center;
+            padding-bottom: 2px;
+        }
+
+        .ruimking-share-opt {
+            width: 100%;
+            background: #1f1f1f;
+            color: #f3f3f3;
+            border: 1px solid #2f2f2f;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+
+        .ruimking-share-opt i {
+            color: var(--neon);
+            font-size: 0.9rem;
+            width: 16px;
+            text-align: center;
+        }
+
+        .ruimking-share-opt:hover {
+            background: #272b16;
+            border-color: var(--neon);
+            color: #ffffff;
+        }
+
+        .ruimking-share-toast {
+            text-align: center;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #86efac;
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            border-radius: 8px;
+            padding: 7px 10px;
+        }
+
         .ruimking-capture-footer {
             display: none;
             text-align: center;
@@ -422,7 +511,8 @@
 
         .ruimking-card--capturing .btn-ruimking-new,
         .ruimking-card--capturing .btn-ruimking-more,
-        .ruimking-card--capturing .ruimking-share-btn {
+        .ruimking-card--capturing .ruimking-share-wrap,
+        .ruimking-card--capturing .ruimking-share-toast {
             display: none !important;
         }
 
@@ -1215,16 +1305,30 @@
             <div class="list-header">
                 <div class="list-title">
                     <i class="fa-solid fa-user-group"></i> ATLETAS CONFIRMADOS
-                    <button id="btnCompartilharFoto" title="Compartilhar lista como imagem"
-                        style="background: none; border: none; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; padding: 0 4px; transition: transform 0.2s, color 0.2s; outline: none;">
-                        <i class="fa-solid fa-share-nodes"></i>
-                    </button>
+                    <span class="ruimking-share-wrap">
+                        <button id="btnCompartilharFoto" class="ruimking-share-btn" type="button"
+                            title="Compartilhar lista de confirmados" aria-label="Compartilhar lista de confirmados"
+                            aria-expanded="false">
+                            <i class="fa-solid fa-share-nodes"></i>
+                        </button>
+                        <div id="lista-share-popover" class="ruimking-share-popover hidden" role="menu">
+                            <span class="ruimking-share-popover__title">Compartilhar como:</span>
+                            <button id="btn-lista-share-img" class="ruimking-share-opt" type="button" role="menuitem">
+                                <i class="fa-regular fa-image"></i> Imagem (PNG)
+                            </button>
+                            <button id="btn-lista-share-txt" class="ruimking-share-opt" type="button" role="menuitem">
+                                <i class="fa-regular fa-file-lines"></i> Texto
+                            </button>
+                        </div>
+                    </span>
                 </div>
                 <div class="badge" id="contador-atletas">0</div>
             </div>
 
             <div class="athlete-list" id="lista-checkin">
             </div>
+
+            <div id="lista-share-toast" class="ruimking-share-toast hidden" role="status" style="margin-top: 12px;"></div>
 
             <div class="list-footer">
                 <i class="fa-solid fa-satellite-dish"></i> ATUALIZAÇÃO EM TEMPO REAL
@@ -1256,10 +1360,21 @@
                 <div class="ruimking-title-wrap">
                     <h2 class="ruimking-title">
                         <i class="fa-solid fa-trophy"></i> RUIMKING DO MÊS
-                        <button id="btn-ruimking-share" class="ruimking-share-btn" type="button"
-                            title="Compartilhar ranking como imagem" aria-label="Compartilhar ranking como imagem">
-                            <i class="fa-solid fa-share-nodes"></i>
-                        </button>
+                        <span class="ruimking-share-wrap">
+                            <button id="btn-ruimking-share" class="ruimking-share-btn" type="button"
+                                title="Compartilhar ranking" aria-label="Compartilhar ranking" aria-expanded="false">
+                                <i class="fa-solid fa-share-nodes"></i>
+                            </button>
+                            <div id="ruimking-share-popover" class="ruimking-share-popover hidden" role="menu">
+                                <span class="ruimking-share-popover__title">Compartilhar como:</span>
+                                <button id="btn-ruimking-share-img" class="ruimking-share-opt" type="button" role="menuitem">
+                                    <i class="fa-regular fa-image"></i> Imagem (PNG)
+                                </button>
+                                <button id="btn-ruimking-share-txt" class="ruimking-share-opt" type="button" role="menuitem">
+                                    <i class="fa-regular fa-file-lines"></i> Texto
+                                </button>
+                            </div>
+                        </span>
                     </h2>
                     <span id="ruimking-mes-label" class="ruimking-mes-label">CARREGANDO...</span>
                 </div>
@@ -1277,6 +1392,8 @@
             <button id="btn-ruimking-ver-mais" class="btn-ruimking-more hidden" type="button">
                 VER MAIS <i class="fa-solid fa-chevron-down"></i>
             </button>
+
+            <div id="ruimking-share-toast" class="ruimking-share-toast hidden" role="status"></div>
 
             <div class="ruimking-capture-footer">
                 ⚡ RUÍMNERS • +VONTADE — DESCULPA
@@ -1544,15 +1661,18 @@
         }
 
         // LEITURA EM TEMPO REAL (LISTA)
+        let atletasConfirmadosAtual = [];
         const qCheckins = query(collection(db, "checkins"), orderBy("timestamp", "asc"));
         onSnapshot(qCheckins, (snapshot) => {
             listaCheckin.innerHTML = "";
+            atletasConfirmadosAtual = [];
             let total = 0;
 
             snapshot.forEach((docSnap) => {
                 const dados = docSnap.data();
                 const id = docSnap.id;
                 total++;
+                atletasConfirmadosAtual.push(dados.nome || '');
 
                 const dataCurta = formatarDataCurta(dados.timestamp);
                 const dataHoraTexto = dataCurta
@@ -1699,49 +1819,141 @@
             logEvent
         });
 
-        // COMPARTILHAR LISTA COMO IMAGEM
+        // COMPARTILHAR LISTA DE CONFIRMADOS (IMAGEM OU TEXTO)
         const btnCompartilharFoto = document.getElementById('btnCompartilharFoto');
-        btnCompartilharFoto.addEventListener('click', async () => {
-            const elementoParaFotografar = document.getElementById('cardLista');
+        const listaSharePopover = document.getElementById('lista-share-popover');
+        const btnListaShareImg = document.getElementById('btn-lista-share-img');
+        const btnListaShareTxt = document.getElementById('btn-lista-share-txt');
+        const listaShareToast = document.getElementById('lista-share-toast');
+        let listaToastTimer = null;
 
+        function mostrarToastLista(msg) {
+            if (!listaShareToast) return;
+            listaShareToast.textContent = msg;
+            listaShareToast.classList.remove('hidden');
+            if (listaToastTimer) clearTimeout(listaToastTimer);
+            listaToastTimer = setTimeout(() => listaShareToast.classList.add('hidden'), 2800);
+        }
+
+        function fecharPopoverLista() {
+            if (!listaSharePopover) return;
+            listaSharePopover.classList.add('hidden');
+            btnCompartilharFoto.setAttribute('aria-expanded', 'false');
+        }
+
+        async function compartilharListaComoImagem() {
+            const elementoParaFotografar = document.getElementById('cardLista');
             if (!elementoParaFotografar) {
                 alert("Erro: Não foi possível encontrar a lista para gerar a imagem.");
                 return;
             }
 
             btnCompartilharFoto.style.transform = "scale(0.85)";
+            elementoParaFotografar.classList.add('ruimking-card--capturing');
 
             try {
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
                 const canvas = await html2canvas(elementoParaFotografar, {
                     backgroundColor: '#111111',
                     useCORS: true,
                     scale: 2
                 });
 
-                canvas.toBlob(async (blob) => {
-                    const arquivo = new File([blob], 'lista-ruimners.png', { type: 'image/png' });
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error("Falha ao gerar imagem da lista.");
 
-                    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-                        await navigator.share({
-                            files: [arquivo],
-                            title: 'Lista de Presença Ruímners',
-                            text: 'Confira quem já confirmou presença para o próximo treino! 🏃‍♂️💨'
-                        });
-                    } else {
-                        const link = document.createElement('a');
-                        link.download = 'lista-ruimners.png';
-                        link.href = canvas.toDataURL();
-                        link.click();
-                        alert("Seu navegador não suporta o envio direto. Baixamos a imagem da lista para você enviar manualmente!");
-                    }
-                    btnCompartilharFoto.style.transform = "scale(1)";
-                }, 'image/png');
-
+                const arquivo = new File([blob], 'lista-ruimners.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+                    await navigator.share({
+                        files: [arquivo],
+                        title: 'Lista de Presença Ruímners',
+                        text: 'Confira quem já confirmou presença para o próximo treino! 🏃‍♂️💨'
+                    });
+                } else {
+                    const link = document.createElement('a');
+                    link.download = 'lista-ruimners.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    mostrarToastLista('✔ Imagem da lista baixada! Agora é só enviar no grupo.');
+                }
             } catch (error) {
-                console.error("Erro ao gerar imagem:", error);
-                alert("Não foi possível gerar a imagem da lista.");
+                if (error?.name !== 'AbortError') {
+                    console.error("Erro ao gerar imagem:", error);
+                    alert("Não foi possível gerar a imagem da lista.");
+                }
+            } finally {
+                elementoParaFotografar.classList.remove('ruimking-card--capturing');
                 btnCompartilharFoto.style.transform = "scale(1)";
             }
+        }
+
+        async function compartilharListaComoTexto() {
+            const linhas = atletasConfirmadosAtual.map((nome, idx) => `${idx + 1}. ${nome}`);
+            const texto = [
+                `✅ *ATLETAS CONFIRMADOS — RUÍMNERS (${atletasConfirmadosAtual.length})*`,
+                '',
+                ...linhas,
+                '',
+                '🏃‍♂️💨 +VONTADE — DESCULPA'
+            ].join('\n');
+
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({
+                        title: 'Lista de Presença Ruímners',
+                        text: texto
+                    });
+                    return;
+                } catch (erro) {
+                    if (erro?.name === 'AbortError') return;
+                }
+            }
+
+            try {
+                await navigator.clipboard.writeText(texto);
+                mostrarToastLista('✔ Lista em texto copiada! Agora é só colar no WhatsApp.');
+            } catch {
+                alert(texto);
+            }
+        }
+
+        btnCompartilharFoto.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (atletasConfirmadosAtual.length === 0) {
+                alert("Ainda não há atletas confirmados para compartilhar!");
+                return;
+            }
+            const estaAberto = !listaSharePopover.classList.contains('hidden');
+            if (estaAberto) {
+                fecharPopoverLista();
+            } else {
+                listaSharePopover.classList.remove('hidden');
+                btnCompartilharFoto.setAttribute('aria-expanded', 'true');
+            }
+        });
+
+        btnListaShareImg.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fecharPopoverLista();
+            void compartilharListaComoImagem();
+        });
+
+        btnListaShareTxt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fecharPopoverLista();
+            void compartilharListaComoTexto();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (listaSharePopover && !listaSharePopover.classList.contains('hidden')) {
+                if (!listaSharePopover.contains(e.target) && e.target !== btnCompartilharFoto) {
+                    fecharPopoverLista();
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') fecharPopoverLista();
         });
     </script>
 </body>

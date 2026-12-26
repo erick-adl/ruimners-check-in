@@ -86,6 +86,25 @@ export function formatarQtdCorridas(qtd) {
     return n === 1 ? '1 corrida' : `${n} corridas`;
 }
 
+export function gerarTextoCompartilhamentoRuimking(atletas, chaveMes) {
+    const ordenados = ordenarRanking(atletas);
+    const nomeMes = formatarNomeMes(chaveMes);
+    const medalhas = ['🥇', '🥈', '🥉'];
+    const linhas = ordenados.map((a, idx) => {
+        const prefixo = idx < 3 ? medalhas[idx] : `${idx + 1}º`;
+        const qtd = Math.max(1, Number(a.qtdCorridas) || 0);
+        return `${prefixo} ${a.nome} — ${formatarKm(a.totalKm, 1)} (${formatarQtdCorridas(qtd)})`;
+    });
+
+    return [
+        `🏆 *RUIMKING DE ${nomeMes} — RUÍMNERS*`,
+        '',
+        ...linhas,
+        '',
+        '⚡ +VONTADE — DESCULPA'
+    ].join('\n');
+}
+
 export function parsearKmTextoUsuario(raw) {
     const texto = String(raw || '').replace(/km/gi, '').trim().replace(',', '.');
     if (!/^\d+(?:\.\d{1,2})?$/.test(texto)) return null;
@@ -431,6 +450,10 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
     const btnVerMais = document.getElementById('btn-ruimking-ver-mais');
     const btnAbrirModal = document.getElementById('btn-abrir-ruimking-modal');
     const btnShareRanking = document.getElementById('btn-ruimking-share');
+    const sharePopoverEl = document.getElementById('ruimking-share-popover');
+    const btnShareImg = document.getElementById('btn-ruimking-share-img');
+    const btnShareTxt = document.getElementById('btn-ruimking-share-txt');
+    const shareToastEl = document.getElementById('ruimking-share-toast');
 
     const modalEl = document.getElementById('ruimking-modal');
     const btnFecharModal = document.getElementById('btn-fechar-ruimking-modal');
@@ -576,12 +599,24 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
     if (btnShareRanking && cardRuimkingEl) {
         let compartilhando = false;
-        btnShareRanking.addEventListener('click', async () => {
+        let toastTimer = null;
+
+        function mostrarToastShare(msg) {
+            if (!shareToastEl) return;
+            shareToastEl.textContent = msg;
+            shareToastEl.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => shareToastEl.classList.add('hidden'), 2800);
+        }
+
+        function fecharPopoverShare() {
+            if (!sharePopoverEl) return;
+            sharePopoverEl.classList.add('hidden');
+            btnShareRanking.setAttribute('aria-expanded', 'false');
+        }
+
+        async function compartilharComoImagem() {
             if (compartilhando) return;
-            if (atletasMes.length === 0) {
-                alert('Ainda não há corridas registradas neste mês para compartilhar!');
-                return;
-            }
             if (typeof globalThis.html2canvas !== 'function') {
                 alert('Erro: biblioteca de captura de imagem ainda não carregou.');
                 return;
@@ -614,7 +649,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 const nomeMes = formatarNomeMes(mesAtual);
 
                 if (analytics && typeof logEvent === 'function') {
-                    logEvent(analytics, 'ruimking_share');
+                    logEvent(analytics, 'ruimking_share', { formato: 'imagem' });
                 }
 
                 if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
@@ -628,7 +663,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                     link.download = nomeArquivo;
                     link.href = canvas.toDataURL('image/png');
                     link.click();
-                    alert('Baixamos a imagem do Ruimking para você compartilhar no grupo!');
+                    mostrarToastShare('✔ Imagem do Ruimking baixada! Agora é só enviar no grupo.');
                 }
             } catch (erro) {
                 if (erro?.name !== 'AbortError') {
@@ -644,6 +679,81 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 btnShareRanking.style.transform = 'scale(1)';
                 compartilhando = false;
             }
+        }
+
+        async function compartilharComoTexto() {
+            const texto = gerarTextoCompartilhamentoRuimking(atletasMes, mesAtual);
+            const nomeMes = formatarNomeMes(mesAtual);
+
+            if (analytics && typeof logEvent === 'function') {
+                logEvent(analytics, 'ruimking_share', { formato: 'texto' });
+            }
+
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({
+                        title: `Ruimking do Mês — ${nomeMes}`,
+                        text: texto
+                    });
+                    return;
+                } catch (erro) {
+                    if (erro?.name === 'AbortError') return;
+                }
+            }
+
+            try {
+                await navigator.clipboard.writeText(texto);
+                mostrarToastShare('✔ Texto do Ruimking copiado! Agora é só colar no WhatsApp.');
+            } catch {
+                alert(texto);
+            }
+        }
+
+        btnShareRanking.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (atletasMes.length === 0) {
+                alert('Ainda não há corridas registradas neste mês para compartilhar!');
+                return;
+            }
+            if (!sharePopoverEl) {
+                void compartilharComoImagem();
+                return;
+            }
+            const estaAberto = !sharePopoverEl.classList.contains('hidden');
+            if (estaAberto) {
+                fecharPopoverShare();
+            } else {
+                sharePopoverEl.classList.remove('hidden');
+                btnShareRanking.setAttribute('aria-expanded', 'true');
+            }
+        });
+
+        if (btnShareImg) {
+            btnShareImg.addEventListener('click', (e) => {
+                e.stopPropagation();
+                fecharPopoverShare();
+                void compartilharComoImagem();
+            });
+        }
+
+        if (btnShareTxt) {
+            btnShareTxt.addEventListener('click', (e) => {
+                e.stopPropagation();
+                fecharPopoverShare();
+                void compartilharComoTexto();
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (sharePopoverEl && !sharePopoverEl.classList.contains('hidden')) {
+                if (!sharePopoverEl.contains(e.target) && e.target !== btnShareRanking) {
+                    fecharPopoverShare();
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') fecharPopoverShare();
         });
     }
 
