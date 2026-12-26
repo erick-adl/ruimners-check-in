@@ -392,6 +392,44 @@
             line-height: 1.1;
         }
 
+        .ruimking-share-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.05rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 4px;
+            transition: transform 0.2s, color 0.2s;
+            outline: none;
+        }
+
+        .ruimking-share-btn:hover {
+            color: var(--neon);
+        }
+
+        .ruimking-capture-footer {
+            display: none;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.9px;
+            padding-top: 8px;
+            border-top: 1px solid #222;
+        }
+
+        .ruimking-card--capturing .btn-ruimking-new,
+        .ruimking-card--capturing .btn-ruimking-more,
+        .ruimking-card--capturing .ruimking-share-btn {
+            display: none !important;
+        }
+
+        .ruimking-card--capturing .ruimking-capture-footer {
+            display: block;
+        }
+
         .ruimking-mes-label {
             color: var(--text-muted);
             font-size: 0.72rem;
@@ -1218,6 +1256,10 @@
                 <div class="ruimking-title-wrap">
                     <h2 class="ruimking-title">
                         <i class="fa-solid fa-trophy"></i> RUIMKING DO MÊS
+                        <button id="btn-ruimking-share" class="ruimking-share-btn" type="button"
+                            title="Compartilhar ranking como imagem" aria-label="Compartilhar ranking como imagem">
+                            <i class="fa-solid fa-share-nodes"></i>
+                        </button>
                     </h2>
                     <span id="ruimking-mes-label" class="ruimking-mes-label">CARREGANDO...</span>
                 </div>
@@ -1235,6 +1277,10 @@
             <button id="btn-ruimking-ver-mais" class="btn-ruimking-more hidden" type="button">
                 VER MAIS <i class="fa-solid fa-chevron-down"></i>
             </button>
+
+            <div class="ruimking-capture-footer">
+                ⚡ RUÍMNERS • +VONTADE — DESCULPA
+            </div>
         </section>
 
         <!-- ACESSO FIXO AO JOGO DOS RUIMNERS -->

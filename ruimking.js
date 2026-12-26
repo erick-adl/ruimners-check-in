@@ -425,10 +425,12 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         setDoc
     } = firestoreApi;
 
+    const cardRuimkingEl = document.getElementById('cardRuimking');
     const listaEl = document.getElementById('ruimking-lista');
     const mesBadgeEl = document.getElementById('ruimking-mes-label');
     const btnVerMais = document.getElementById('btn-ruimking-ver-mais');
     const btnAbrirModal = document.getElementById('btn-abrir-ruimking-modal');
+    const btnShareRanking = document.getElementById('btn-ruimking-share');
 
     const modalEl = document.getElementById('ruimking-modal');
     const btnFecharModal = document.getElementById('btn-fechar-ruimking-modal');
@@ -571,6 +573,79 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         expandido = !expandido;
         renderizarRanking();
     });
+
+    if (btnShareRanking && cardRuimkingEl) {
+        let compartilhando = false;
+        btnShareRanking.addEventListener('click', async () => {
+            if (compartilhando) return;
+            if (atletasMes.length === 0) {
+                alert('Ainda não há corridas registradas neste mês para compartilhar!');
+                return;
+            }
+            if (typeof globalThis.html2canvas !== 'function') {
+                alert('Erro: biblioteca de captura de imagem ainda não carregou.');
+                return;
+            }
+
+            compartilhando = true;
+            btnShareRanking.style.transform = 'scale(0.85)';
+            const estavaExpandido = expandido;
+
+            try {
+                // Expande toda a lista e oculta os botões durante a foto para gerar uma arte limpa
+                if (!estavaExpandido) {
+                    expandido = true;
+                    renderizarRanking();
+                }
+                cardRuimkingEl.classList.add('ruimking-card--capturing');
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                const canvas = await globalThis.html2canvas(cardRuimkingEl, {
+                    backgroundColor: '#111111',
+                    useCORS: true,
+                    scale: 2
+                });
+
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('Falha ao gerar imagem do ranking.');
+
+                const nomeArquivo = `ruimking-${mesAtual}.png`;
+                const arquivo = new File([blob], nomeArquivo, { type: 'image/png' });
+                const nomeMes = formatarNomeMes(mesAtual);
+
+                if (analytics && typeof logEvent === 'function') {
+                    logEvent(analytics, 'ruimking_share');
+                }
+
+                if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+                    await navigator.share({
+                        files: [arquivo],
+                        title: `Ruimking do Mês — ${nomeMes}`,
+                        text: `Confira o Ruimking de ${nomeMes} dos Ruímners! 🏆🏃‍♂️💨`
+                    });
+                } else {
+                    const link = document.createElement('a');
+                    link.download = nomeArquivo;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    alert('Baixamos a imagem do Ruimking para você compartilhar no grupo!');
+                }
+            } catch (erro) {
+                if (erro?.name !== 'AbortError') {
+                    console.error('Erro ao compartilhar imagem do Ruimking:', erro);
+                    alert('Não foi possível gerar a imagem do ranking.');
+                }
+            } finally {
+                cardRuimkingEl.classList.remove('ruimking-card--capturing');
+                if (!estavaExpandido) {
+                    expandido = false;
+                    renderizarRanking();
+                }
+                btnShareRanking.style.transform = 'scale(1)';
+                compartilhando = false;
+            }
+        });
+    }
 
     function mostrarFeedback(texto, tipo = 'erro') {
         feedbackEl.textContent = texto;
