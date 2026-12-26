@@ -81,6 +81,11 @@ export function formatarKm(km, casas = 1) {
     return `${num.toFixed(casas).replace('.', ',')} km`;
 }
 
+export function formatarQtdCorridas(qtd) {
+    const n = Math.max(0, Math.round(Number(qtd) || 0));
+    return n === 1 ? '1 corrida' : `${n} corridas`;
+}
+
 export function parsearKmTextoUsuario(raw) {
     const texto = String(raw || '').replace(/km/gi, '').trim().replace(',', '.');
     if (!/^\d+(?:\.\d{1,2})?$/.test(texto)) return null;
@@ -512,6 +517,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 ? '<i class="fa-solid fa-crown ruimking-crown" title="Líder do mês"></i>'
                 : '';
 
+            const qtdCorridas = Math.max(1, Number(atleta.qtdCorridas) || 0);
             const row = document.createElement('div');
             row.className = `ruimking-row${pos === 1 ? ' ruimking-row--leader' : ''}`;
             row.innerHTML = `
@@ -521,9 +527,12 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                     <span class="ruimking-athlete-name">${escaparHtml(atleta.nome)}</span>
                 </div>
                 <div class="ruimking-divider"></div>
-                <div class="ruimking-km">
-                    <i class="fa-solid fa-person-running"></i>
-                    <span>${formatarKm(atleta.totalKm, 1)}</span>
+                <div class="ruimking-metrics">
+                    <div class="ruimking-km">
+                        <i class="fa-solid fa-person-running"></i>
+                        <span>${formatarKm(atleta.totalKm, 1)}</span>
+                    </div>
+                    <span class="ruimking-runs">${formatarQtdCorridas(qtdCorridas)}</span>
                 </div>
                 <div class="ruimking-delta-col">${deltaHtml}</div>
             `;
@@ -868,7 +877,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             }
 
             mostrarFeedback(
-                `✔ +${formatarKm(km, 2)} somados! Total de ${nome} no mês: ${formatarKm(novoTotalKm, 1)}`,
+                `✔ +${formatarKm(km, 2)} somados! Total de ${nome}: ${formatarKm(novoTotalKm, 1)} (${formatarQtdCorridas(novaQtd)})`,
                 'sucesso'
             );
 
