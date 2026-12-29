@@ -598,6 +598,47 @@
             border-radius: 10px;
             border: 1.5px solid var(--neon);
         }
+
+        .ruimking-paginacao {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .ruimking-paginacao-info {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .btn-carregar-mais {
+            width: 100%;
+            background: transparent;
+            color: var(--neon);
+            border: 1.5px solid var(--neon);
+            border-radius: 8px;
+            padding: 11px 14px;
+            font-family: 'Oswald', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.18s ease, opacity 0.18s ease;
+        }
+
+        .btn-carregar-mais:hover {
+            background: rgba(212, 255, 0, 0.1);
+        }
+
+        .btn-carregar-mais:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
     </style>
 </head>
 
@@ -760,6 +801,12 @@
                     <div id="admin-ruimking-lista" class="ruimking-atividades-lista">
                         <span class="input-hint">Carregando atividades...</span>
                     </div>
+                    <div id="admin-ruimking-paginacao" class="ruimking-paginacao hidden">
+                        <span id="admin-ruimking-paginacao-info" class="ruimking-paginacao-info"></span>
+                        <button id="btn-admin-ruimking-mais" type="button" class="btn-carregar-mais hidden">
+                            <i class="fa-solid fa-chevron-down"></i> CARREGAR MAIS ATIVIDADES
+                        </button>
+                    </div>
                 </div>
             </section>
 
@@ -800,7 +847,7 @@
     <!-- FIREBASE SCRIPT -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
-        import { getFirestore, collection, onSnapshot, deleteDoc, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, Timestamp, documentId } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+        import { getFirestore, collection, onSnapshot, deleteDoc, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, startAfter, Timestamp, documentId } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, signOut, onAuthStateChanged, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
         import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-storage.js";
         import { arredondarKm, formatarKm, formatarNomeMes, gerarCodigoMensal, obterChaveMesAtual } from "./ruimking.js";
@@ -954,6 +1001,9 @@
             const totalKmEl = document.getElementById('admin-ruimking-km');
             const countAtivEl = document.getElementById('admin-ruimking-atividades-count');
             const listaEl = document.getElementById('admin-ruimking-lista');
+            const paginacaoEl = document.getElementById('admin-ruimking-paginacao');
+            const paginacaoInfoEl = document.getElementById('admin-ruimking-paginacao-info');
+            const btnCarregarMais = document.getElementById('btn-admin-ruimking-mais');
             const lightboxEl = document.getElementById('admin-print-lightbox');
             const lightboxImg = document.getElementById('admin-print-lightbox-img');
             const codeEmptyEl = document.getElementById('admin-code-empty');
@@ -1042,9 +1092,17 @@
                 selectMes.appendChild(opt);
             }
 
+            const PAGE_SIZE_ATIVIDADES = 20;
+            let mesSelecionadoAtual = '';
             let unsubCodigo = null;
             let unsubAtletas = null;
             let unsubAtividades = null;
+            let totalCorridasAtletas = 0;
+            let atividadesRecentes = [];
+            let atividadesExtras = [];
+            let ultimoDocCursor = null;
+            let temMaisAtividades = false;
+            let carregandoMais = false;
 
             function escapar(str) {
                 return String(str || '')
@@ -1054,10 +1112,171 @@
                     .replace(/"/g, '&quot;');
             }
 
+            function atualizarContadoresPaginacao(qtdExibida) {
+                const totalReal = Math.max(totalCorridasAtletas, qtdExibida);
+                countAtivEl.textContent = totalReal;
+
+                if (qtdExibida === 0) {
+                    paginacaoEl.classList.add('hidden');
+                    btnCarregarMais.classList.add('hidden');
+                    return;
+                }
+
+                paginacaoEl.classList.remove('hidden');
+                if (temMaisAtividades) {
+                    paginacaoInfoEl.textContent = `Mostrando ${qtdExibida} de ${totalReal} atividades`;
+                    btnCarregarMais.classList.remove('hidden');
+                    btnCarregarMais.disabled = carregandoMais;
+                    btnCarregarMais.innerHTML = carregandoMais
+                        ? '<i class="fa-solid fa-spinner fa-spin"></i> CARREGANDO...'
+                        : `<i class="fa-solid fa-chevron-down"></i> CARREGAR MAIS (+${PAGE_SIZE_ATIVIDADES})`;
+                } else {
+                    paginacaoInfoEl.textContent = `✔ Todas as ${qtdExibida} atividades do mês foram carregadas.`;
+                    btnCarregarMais.classList.add('hidden');
+                }
+            }
+
+            function criarElementoAtividade(docSnap, mesKey) {
+                const a = docSnap.data();
+                const dataHora = a.criadoEm
+                    ? new Date(a.criadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                    : '';
+                const tagHtml = a.editadoManualmente
+                    ? `<span class="ruimking-tag ruimking-tag--manual" title="OCR leu: ${a.kmDetectadoOcr ?? 'nada'}">Editado</span>`
+                    : '<span class="ruimking-tag ruimking-tag--ocr">OCR ✔</span>';
+
+                const item = document.createElement('div');
+                item.className = 'ruimking-ativ-item';
+                item.innerHTML = `
+                    ${a.printThumb ? `<img src="${a.printThumb}" class="ruimking-ativ-thumb" alt="Print de ${escapar(a.nome)}">` : ''}
+                    <div class="ruimking-ativ-info">
+                        <div class="ruimking-ativ-topo">
+                            <span class="ruimking-ativ-nome">${escapar(a.nome)}</span>
+                            <span class="ruimking-ativ-km">+${formatarKm(a.km, 2)}</span>
+                            ${tagHtml}
+                        </div>
+                        <div class="ruimking-ativ-meta">${dataHora}${a.kmDetectadoOcr != null && a.editadoManualmente ? ` · OCR original: ${formatarKm(a.kmDetectadoOcr, 2)}` : ''}</div>
+                    </div>
+                    <button type="button" class="btn-ativ-delete" title="Excluir atividade e estornar km">
+                        <i class="fa-regular fa-trash-can"></i>
+                    </button>
+                `;
+
+                const thumb = item.querySelector('.ruimking-ativ-thumb');
+                if (thumb) {
+                    thumb.addEventListener('click', () => {
+                        lightboxImg.src = a.printThumb;
+                        lightboxEl.classList.remove('hidden');
+                    });
+                }
+
+                const btnDel = item.querySelector('.btn-ativ-delete');
+                btnDel.addEventListener('click', async () => {
+                    if (!confirm(`Excluir atividade de ${formatarKm(a.km, 2)} de ${a.nome} e estornar do ranking?`)) {
+                        return;
+                    }
+                    btnDel.disabled = true;
+                    try {
+                        await deleteDoc(doc(db, 'ranking_meses', mesKey, 'atividades', docSnap.id));
+                        const atletaRef = doc(db, 'ranking_meses', mesKey, 'atletas', a.atletaId);
+                        const atletaSnap = await getDoc(atletaRef);
+                        if (atletaSnap.exists()) {
+                            const atual = atletaSnap.data();
+                            const novoTotal = arredondarKm(Math.max(0, (Number(atual.totalKm) || 0) - (Number(a.km) || 0)));
+                            const novaQtd = Math.max(0, (Number(atual.qtdCorridas) || 1) - 1);
+                            if (novoTotal <= 0 || novaQtd <= 0) {
+                                await deleteDoc(atletaRef);
+                            } else {
+                                await setDoc(atletaRef, { totalKm: novoTotal, qtdCorridas: novaQtd }, { merge: true });
+                            }
+                        }
+                        // Se estava nas páginas extras (fora do onSnapshot da 1ª página), remove imediatamente da lista
+                        const eraExtra = atividadesExtras.some((d) => d.id === docSnap.id);
+                        if (eraExtra) {
+                            atividadesExtras = atividadesExtras.filter((d) => d.id !== docSnap.id);
+                            renderizarListaAtividades(mesKey);
+                        }
+                    } catch (erro) {
+                        console.error('Erro ao excluir atividade:', erro);
+                        alert('Não foi possível excluir a atividade. Verifique as regras do Firestore.');
+                        btnDel.disabled = false;
+                    }
+                });
+
+                return item;
+            }
+
+            function renderizarListaAtividades(mesKey) {
+                const vistos = new Set();
+                const combinadas = [];
+                for (const d of [...atividadesRecentes, ...atividadesExtras]) {
+                    if (vistos.has(d.id)) continue;
+                    vistos.add(d.id);
+                    combinadas.push(d);
+                }
+
+                listaEl.innerHTML = '';
+                if (combinadas.length === 0) {
+                    listaEl.innerHTML = '<span class="input-hint">Nenhuma atividade registrada neste mês.</span>';
+                    atualizarContadoresPaginacao(0);
+                    return;
+                }
+
+                for (const docSnap of combinadas) {
+                    listaEl.appendChild(criarElementoAtividade(docSnap, mesKey));
+                }
+                atualizarContadoresPaginacao(combinadas.length);
+            }
+
+            btnCarregarMais.addEventListener('click', async () => {
+                if (carregandoMais || !temMaisAtividades || !ultimoDocCursor || !mesSelecionadoAtual) return;
+                const mesAlvo = mesSelecionadoAtual;
+                carregandoMais = true;
+                atualizarContadoresPaginacao(
+                    new Set([...atividadesRecentes, ...atividadesExtras].map((d) => d.id)).size
+                );
+
+                try {
+                    const qProximo = query(
+                        collection(db, 'ranking_meses', mesAlvo, 'atividades'),
+                        orderBy('criadoEm', 'desc'),
+                        startAfter(ultimoDocCursor),
+                        limit(PAGE_SIZE_ATIVIDADES)
+                    );
+                    const snapExtra = await getDocs(qProximo);
+                    // Ignora se o admin trocou de mês durante o carregamento
+                    if (mesSelecionadoAtual !== mesAlvo) return;
+
+                    if (snapExtra.docs.length > 0) {
+                        atividadesExtras = [...atividadesExtras, ...snapExtra.docs];
+                        ultimoDocCursor = snapExtra.docs[snapExtra.docs.length - 1];
+                    }
+                    temMaisAtividades = snapExtra.docs.length === PAGE_SIZE_ATIVIDADES;
+                } catch (erro) {
+                    console.error('Erro ao carregar mais atividades:', erro);
+                    alert('Não foi possível carregar as atividades mais antigas.');
+                } finally {
+                    carregandoMais = false;
+                    if (mesSelecionadoAtual === mesAlvo) {
+                        renderizarListaAtividades(mesAlvo);
+                    }
+                }
+            });
+
             function assinarMes(mesKey) {
                 if (unsubCodigo) unsubCodigo();
                 if (unsubAtletas) unsubAtletas();
                 if (unsubAtividades) unsubAtividades();
+
+                mesSelecionadoAtual = mesKey;
+                totalCorridasAtletas = 0;
+                atividadesRecentes = [];
+                atividadesExtras = [];
+                ultimoDocCursor = null;
+                temMaisAtividades = false;
+                carregandoMais = false;
+                listaEl.innerHTML = '<span class="input-hint">Carregando atividades...</span>';
+                paginacaoEl.classList.add('hidden');
 
                 unsubCodigo = onSnapshot(doc(db, 'ranking_meses', mesKey), (snap) => {
                     const codigo = snap.exists() ? (snap.data()?.codigo || '') : '';
@@ -1075,87 +1294,31 @@
 
                 unsubAtletas = onSnapshot(collection(db, 'ranking_meses', mesKey, 'atletas'), (snap) => {
                     let somaKm = 0;
-                    snap.forEach((d) => { somaKm += Number(d.data().totalKm) || 0; });
+                    let somaCorridas = 0;
+                    snap.forEach((d) => {
+                        const dados = d.data();
+                        somaKm += Number(dados.totalKm) || 0;
+                        somaCorridas += Number(dados.qtdCorridas) || 0;
+                    });
+                    totalCorridasAtletas = somaCorridas;
                     countAtletasEl.textContent = snap.size;
                     totalKmEl.textContent = formatarKm(somaKm, 1);
+                    const exibidas = new Set([...atividadesRecentes, ...atividadesExtras].map((d) => d.id)).size;
+                    atualizarContadoresPaginacao(exibidas);
                 });
 
                 const qAtiv = query(
                     collection(db, 'ranking_meses', mesKey, 'atividades'),
                     orderBy('criadoEm', 'desc'),
-                    limit(60)
+                    limit(PAGE_SIZE_ATIVIDADES)
                 );
                 unsubAtividades = onSnapshot(qAtiv, (snap) => {
-                    countAtivEl.textContent = snap.size;
-                    listaEl.innerHTML = '';
-                    if (snap.empty) {
-                        listaEl.innerHTML = '<span class="input-hint">Nenhuma atividade registrada neste mês.</span>';
-                        return;
+                    atividadesRecentes = snap.docs;
+                    if (atividadesExtras.length === 0) {
+                        ultimoDocCursor = snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+                        temMaisAtividades = snap.docs.length === PAGE_SIZE_ATIVIDADES;
                     }
-
-                    snap.forEach((docSnap) => {
-                        const a = docSnap.data();
-                        const dataHora = a.criadoEm
-                            ? new Date(a.criadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-                            : '';
-                        const tagHtml = a.editadoManualmente
-                            ? `<span class="ruimking-tag ruimking-tag--manual" title="OCR leu: ${a.kmDetectadoOcr ?? 'nada'}">Editado</span>`
-                            : '<span class="ruimking-tag ruimking-tag--ocr">OCR ✔</span>';
-
-                        const item = document.createElement('div');
-                        item.className = 'ruimking-ativ-item';
-                        item.innerHTML = `
-                            ${a.printThumb ? `<img src="${a.printThumb}" class="ruimking-ativ-thumb" alt="Print de ${escapar(a.nome)}">` : ''}
-                            <div class="ruimking-ativ-info">
-                                <div class="ruimking-ativ-topo">
-                                    <span class="ruimking-ativ-nome">${escapar(a.nome)}</span>
-                                    <span class="ruimking-ativ-km">+${formatarKm(a.km, 2)}</span>
-                                    ${tagHtml}
-                                </div>
-                                <div class="ruimking-ativ-meta">${dataHora}${a.kmDetectadoOcr != null && a.editadoManualmente ? ` · OCR original: ${formatarKm(a.kmDetectadoOcr, 2)}` : ''}</div>
-                            </div>
-                            <button type="button" class="btn-ativ-delete" title="Excluir atividade e estornar km">
-                                <i class="fa-regular fa-trash-can"></i>
-                            </button>
-                        `;
-
-                        const thumb = item.querySelector('.ruimking-ativ-thumb');
-                        if (thumb) {
-                            thumb.addEventListener('click', () => {
-                                lightboxImg.src = a.printThumb;
-                                lightboxEl.classList.remove('hidden');
-                            });
-                        }
-
-                        const btnDel = item.querySelector('.btn-ativ-delete');
-                        btnDel.addEventListener('click', async () => {
-                            if (!confirm(`Excluir atividade de ${formatarKm(a.km, 2)} de ${a.nome} e estornar do ranking?`)) {
-                                return;
-                            }
-                            btnDel.disabled = true;
-                            try {
-                                await deleteDoc(doc(db, 'ranking_meses', mesKey, 'atividades', docSnap.id));
-                                const atletaRef = doc(db, 'ranking_meses', mesKey, 'atletas', a.atletaId);
-                                const atletaSnap = await getDoc(atletaRef);
-                                if (atletaSnap.exists()) {
-                                    const atual = atletaSnap.data();
-                                    const novoTotal = arredondarKm(Math.max(0, (Number(atual.totalKm) || 0) - (Number(a.km) || 0)));
-                                    const novaQtd = Math.max(0, (Number(atual.qtdCorridas) || 1) - 1);
-                                    if (novoTotal <= 0 || novaQtd <= 0) {
-                                        await deleteDoc(atletaRef);
-                                    } else {
-                                        await setDoc(atletaRef, { totalKm: novoTotal, qtdCorridas: novaQtd }, { merge: true });
-                                    }
-                                }
-                            } catch (erro) {
-                                console.error('Erro ao excluir atividade:', erro);
-                                alert('Não foi possível excluir a atividade. Verifique as regras do Firestore.');
-                                btnDel.disabled = false;
-                            }
-                        });
-
-                        listaEl.appendChild(item);
-                    });
+                    renderizarListaAtividades(mesKey);
                 });
             }
 
