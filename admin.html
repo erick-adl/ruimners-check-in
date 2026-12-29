@@ -850,7 +850,7 @@
         import { getFirestore, collection, onSnapshot, deleteDoc, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, startAfter, Timestamp, documentId } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
         import { getAuth, signInWithPopup, signOut, onAuthStateChanged, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
         import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-storage.js";
-        import { arredondarKm, formatarKm, formatarNomeMes, gerarCodigoMensal, obterChaveMesAtual } from "./ruimking.js";
+        import { arredondarKm, formatarKm, formatarNomeMes, formatarQtdCorridas, gerarCodigoMensal, obterChaveMesAtual } from "./ruimking.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDjoyE7GUNrwvo_5LflUn-1Go4ovHisAKk",
@@ -1145,6 +1145,8 @@
                     ? `<span class="ruimking-tag ruimking-tag--manual" title="OCR leu: ${a.kmDetectadoOcr ?? 'nada'}">Editado</span>`
                     : '<span class="ruimking-tag ruimking-tag--ocr">OCR ✔</span>';
 
+                const qtdAtiv = Math.max(1, Math.round(Number(a.qtdAtividades) || 1));
+                const qtdTexto = qtdAtiv > 1 ? ` · ${formatarQtdCorridas(qtdAtiv)}` : '';
                 const item = document.createElement('div');
                 item.className = 'ruimking-ativ-item';
                 item.innerHTML = `
@@ -1152,10 +1154,10 @@
                     <div class="ruimking-ativ-info">
                         <div class="ruimking-ativ-topo">
                             <span class="ruimking-ativ-nome">${escapar(a.nome)}</span>
-                            <span class="ruimking-ativ-km">+${formatarKm(a.km, 2)}</span>
+                            <span class="ruimking-ativ-km">+${formatarKm(a.km, 2)}${qtdTexto}</span>
                             ${tagHtml}
                         </div>
-                        <div class="ruimking-ativ-meta">${dataHora}${a.kmDetectadoOcr != null && a.editadoManualmente ? ` · OCR original: ${formatarKm(a.kmDetectadoOcr, 2)}` : ''}</div>
+                        <div class="ruimking-ativ-meta">${dataHora}${a.kmDetectadoOcr != null && a.editadoManualmente ? ` · OCR original: ${formatarKm(a.kmDetectadoOcr, 2)}` : ''}${a.qtdDetectadaOcr != null && a.qtdDetectadaOcr !== qtdAtiv ? ` · OCR ativ.: ${a.qtdDetectadaOcr}` : ''}</div>
                     </div>
                     <button type="button" class="btn-ativ-delete" title="Excluir atividade e estornar km">
                         <i class="fa-regular fa-trash-can"></i>
@@ -1172,7 +1174,10 @@
 
                 const btnDel = item.querySelector('.btn-ativ-delete');
                 btnDel.addEventListener('click', async () => {
-                    if (!confirm(`Excluir atividade de ${formatarKm(a.km, 2)} de ${a.nome} e estornar do ranking?`)) {
+                    const descExclusao = qtdAtiv > 1
+                        ? `${formatarKm(a.km, 2)} (${formatarQtdCorridas(qtdAtiv)})`
+                        : formatarKm(a.km, 2);
+                    if (!confirm(`Excluir registro de ${descExclusao} de ${a.nome} e estornar do ranking?`)) {
                         return;
                     }
                     btnDel.disabled = true;
@@ -1183,7 +1188,7 @@
                         if (atletaSnap.exists()) {
                             const atual = atletaSnap.data();
                             const novoTotal = arredondarKm(Math.max(0, (Number(atual.totalKm) || 0) - (Number(a.km) || 0)));
-                            const novaQtd = Math.max(0, (Number(atual.qtdCorridas) || 1) - 1);
+                            const novaQtd = Math.max(0, (Number(atual.qtdCorridas) || qtdAtiv) - qtdAtiv);
                             if (novoTotal <= 0 || novaQtd <= 0) {
                                 await deleteDoc(atletaRef);
                             } else {

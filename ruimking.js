@@ -32,7 +32,9 @@ const NOMES_MESES = [
 ];
 
 export const KM_MINIMO_ATIVIDADE = 0.3;
-export const KM_MAXIMO_ATIVIDADE = 100;
+export const KM_MAXIMO_ATIVIDADE = 500;
+export const QTD_MINIMA_ATIVIDADES = 1;
+export const QTD_MAXIMA_ATIVIDADES = 60;
 
 export function obterChaveMesAtual(data = new Date()) {
     const ano = data.getFullYear();
@@ -113,6 +115,124 @@ export function parsearKmTextoUsuario(raw) {
     return arredondarKm(val);
 }
 
+export function parsearQtdAtividadesUsuario(raw) {
+    const texto = String(raw || '').trim();
+    if (!/^\d{1,2}$/.test(texto)) return null;
+    const val = Number.parseInt(texto, 10);
+    if (!Number.isFinite(val) || val < QTD_MINIMA_ATIVIDADES || val > QTD_MAXIMA_ATIVIDADES) {
+        return null;
+    }
+    return val;
+}
+
+/**
+ * Detecta se o print é um resumo com múltiplas atividades (ex.: resumo mensal do Strava
+ * "Total de dias de atividade: 8", "Total de atividades: 7", "10 corridas", etc.).
+ * Quando não identifica resumo, retorna padrão `{ qtd: 1, detectadoResumo: false, ehResumoSemNumero: false }`.
+ */
+export function parseActivityCountFromOcrText(rawText) {
+    const texto = String(rawText || '').replace(/\r/g, '\n');
+    if (!texto.trim()) {
+        return { qtd: 1, detectadoResumo: false, ehResumoSemNumero: false, trecho: null };
+    }
+
+    const linhas = texto
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+    const limparRuido = (str) =>
+        String(str || '')
+            .replace(/[+-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/g, ' ')
+            .replace(/[▲▼△▽]\s*[+-]?\s*\d{1,3}\b/g, ' ')
+            .replace(/\bvs\.?\s*m[eê]s(?:\s+passado)?\b/gi, ' ')
+            .replace(/\bvs\.?\s*last\s+month\b/gi, ' ')
+            .replace(/\bpassado\b/gi, ' ')
+            .replace(/\b20[2-3]\d\b/g, ' ')
+            .replace(/\d{1,2}[:'"]\d{2}(?::\d{2})?/g, ' ')
+            .replace(/\d{1,3}(?:[.,]\d{1,2})?\s*(?:k[mn]|m|h|min|kcal|bpm)\b/gi, ' ');
+
+    const validarQtd = (str) => {
+        const val = Number.parseInt(String(str), 10);
+        if (!Number.isFinite(val) || val < QTD_MINIMA_ATIVIDADES || val > QTD_MAXIMA_ATIVIDADES) {
+            return null;
+        }
+        return val;
+    };
+
+    const regexRotuloResumo =
+        /\b(?:total\s+de\s+dias(?:\s+de\s+at[il1]v\w*)?|dias\s+de\s+at[il1]v\w*|dias\s+at[il1]vos|total\s+de\s+at[il1]v\w*|n[°º]?\s*de\s+at[il1]v\w*|total\s+active\s+days|active\s+days|total\s+activities|total\s+de\s+corridas|at[il1]vidades|activities|corridas|runs)\b/i;
+
+    const regexProximoBloco =
+        /\b(?:dist[aâä]ncia|total\s+distance|distance|tempo\s+total|moving\s+time|eleva[çc][aã]o|elevation|calorias|ritmo|pace)\b/i;
+
+    // 1. Rótulo explícito de resumo: prioriza janela de até 4 linhas abaixo (padrão Strava/Garmin),
+    // parando ao encontrar o próximo bloco (ex.: "Distância total").
+    for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
+        if (!regexRotuloResumo.test(linha)) continue;
+
+        for (let j = i + 1; j <= Math.min(linhas.length - 1, i + 4); j++) {
+            const linhaAlvo = linhas[j];
+            if (regexProximoBloco.test(linhaAlvo)) break;
+
+            const limpa = limparRuido(linhaAlvo);
+            const mInicio = limpa.match(/^\s*[^0-9A-Za-z]{0,4}(\d{1,2})\b/);
+            if (mInicio) {
+                const qtd = validarQtd(mInicio[1]);
+                if (qtd !== null) {
+                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${linha}: ${mInicio[1]}` };
+                }
+            }
+            const mQualquer = limpa.match(/\b(\d{1,2})\b/);
+            if (mQualquer) {
+                const qtd = validarQtd(mQualquer[1]);
+                if (qtd !== null) {
+                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${linha}: ${mQualquer[1]}` };
+                }
+            }
+        }
+
+        // Fallback: número na mesma linha do rótulo (ex.: "Atividades: 7"), já sem variações %/setas
+        const mesmaLinhaLimpa = limparRuido(linha)
+            .replace(regexRotuloResumo, ' ')
+            .replace(/(?:^|\s)[AawWvV]\s*[+-]?\d{1,3}\b/g, ' ');
+        const mMesma = mesmaLinhaLimpa.match(/\b(\d{1,2})\b/);
+        if (mMesma) {
+            const qtd = validarQtd(mMesma[1]);
+            if (qtd !== null) {
+                return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: linha };
+            }
+        }
+
+        // Fallback: número isolado na linha imediatamente acima (ex.: "7\nAtividades")
+        if (i > 0) {
+            const antLimpa = limparRuido(linhas[i - 1]);
+            const mAnt = antLimpa.match(/^\s*(\d{1,2})\s*$/);
+            if (mAnt) {
+                const qtd = validarQtd(mAnt[1]);
+                if (qtd !== null) {
+                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${mAnt[1]} ${linha}` };
+                }
+            }
+        }
+    }
+
+    // 2. Padrão direto "<N> atividades" / "<N> corridas" / "<N> dias ativos"
+    const textoLimpo = limparRuido(texto);
+    const mDireto = textoLimpo.match(/\b(\d{1,2})\s+(?:at[il1]vidades|corridas|treinos|dias\s+at[il1]vos|activities|runs)\b/i);
+    if (mDireto) {
+        const qtd = validarQtd(mDireto[1]);
+        if (qtd !== null) {
+            return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: mDireto[0] };
+        }
+    }
+
+    // 3. Detecta se o print claramente é um resumo mensal mesmo sem ter conseguido ler o dígito da quantidade
+    const pareceResumo = /\b(?:dist[aâä]ncia\s+total|total\s+distance|tempo\s+total|principal\s+esporte|vs\.?\s*m[eê]s\s+passado|total\s+de\s+dias)\b/i.test(texto);
+    return { qtd: 1, detectadoResumo: false, ehResumoSemNumero: pareceResumo, trecho: null };
+}
+
 /**
  * Extrai a distância em km a partir do texto retornado pelo OCR de um print de corrida
  * (Strava, Garmin Connect, Nike Run Club, Apple Fitness, Samsung Health, Adidas Running, etc.).
@@ -144,20 +264,27 @@ export function parseDistanceKmFromOcrText(rawText) {
         return false;
     };
 
-    // 1. Alta confiança: rótulo explícito "Distância" / "Distance" na mesma linha ou na linha seguinte
+    // 1. Alta confiança: rótulo explícito "Distância" / "Distância total" / "Distance" na mesma linha ou até 3 linhas abaixo
     for (let i = 0; i < linhas.length; i++) {
         const linha = linhas[i];
-        if (/\b(?:dist[aâä]ncia|distance|dist\.?)\b/i.test(linha)) {
-            const janela = `${linha} ${linhas[i + 1] || ''}`;
-            const semRitmo = janela.replace(/\d{1,2}[:'"]\d{2}\s*(?:\/\s*km|min\/km)?/gi, ' ');
-            const mComKm = semRitmo.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s*k[mn]\b/i);
+        if (/\b(?:dist[aâä]ncia(?:\s+total)?|total\s+distance|distance|dist\.?)\b/i.test(linha)) {
+            const partesJanela = [linha];
+            for (let j = i + 1; j <= Math.min(linhas.length - 1, i + 3); j++) {
+                if (/\b(?:tempo\s+total|eleva[çc][aã]o|elevation|calorias)\b/i.test(linhas[j])) break;
+                partesJanela.push(linhas[j]);
+            }
+            const janela = partesJanela.join(' ');
+            const semRuido = janela
+                .replace(/[+-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/g, ' ')
+                .replace(/\d{1,2}[:'"]\d{2}\s*(?:\/\s*km|min\/km)?/gi, ' ');
+            const mComKm = semRuido.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*k[mn]\b/i);
             if (mComKm) {
                 const km = normalizarNumero(mComKm[1]);
                 if (km !== null) {
                     return { km, confianca: 'alta', trecho: mComKm[0] };
                 }
             }
-            const mDecimal = semRitmo.match(/(?:dist[aâä]ncia|distance|dist\.?)[^0-9]{0,20}(\d{1,2}[.,]\d{1,2})\b/i);
+            const mDecimal = semRuido.match(/(?:dist[aâä]ncia(?:\s+total)?|total\s+distance|distance|dist\.?)[^0-9]{0,20}(\d{1,3}[.,]\d{1,2})\b/i);
             if (mDecimal) {
                 const km = normalizarNumero(mDecimal[1]);
                 if (km !== null) {
@@ -166,8 +293,10 @@ export function parseDistanceKmFromOcrText(rawText) {
             }
             // Caso o valor esteja na linha ANTERIOR ao rótulo "Distância" (layout comum no Strava / Nike)
             if (i > 0) {
-                const linhaAcima = linhas[i - 1].replace(/\d{1,2}[:'"]\d{2}/g, ' ');
-                const mAcima = linhaAcima.match(/\b(\d{1,2}[.,]\d{1,2})\s*(?:k[mn])?\b/i);
+                const linhaAcima = linhas[i - 1]
+                    .replace(/[+-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/g, ' ')
+                    .replace(/\d{1,2}[:'"]\d{2}/g, ' ');
+                const mAcima = linhaAcima.match(/\b(\d{1,3}[.,]\d{1,2})\s*(?:k[mn])?\b/i);
                 if (mAcima) {
                     const km = normalizarNumero(mAcima[1]);
                     if (km !== null) {
@@ -181,8 +310,10 @@ export function parseDistanceKmFromOcrText(rawText) {
     // 2. Alta confiança: número seguido diretamente por "km" (excluindo "/km" de ritmo)
     const candidatosKm = [];
     for (const linha of linhas) {
-        const linhaLimpa = linha.replace(/\d{1,2}[:'"]\d{2}\s*(?:\/\s*km|min\/km)?/gi, ' ');
-        const regex = /(\d{1,2}(?:[.,]\d{1,2})?)\s*km\b/gi;
+        const linhaLimpa = linha
+            .replace(/[+-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/g, ' ')
+            .replace(/\d{1,2}[:'"]\d{2}\s*(?:\/\s*km|min\/km)?/gi, ' ');
+        const regex = /(\d{1,3}(?:[.,]\d{1,2})?)\s*km\b/gi;
         let match;
         while ((match = regex.exec(linhaLimpa)) !== null) {
             if (pareceRitmoOuHorario(linhaLimpa, match.index)) continue;
@@ -232,14 +363,21 @@ export function ordenarRanking(atletas) {
     });
 }
 
-export function calcularRankingComNovaAtividade(atletasAtuais, atletaIdAlvo, nomeAlvo, kmAdicionar) {
+export function calcularRankingComNovaAtividade(
+    atletasAtuais,
+    atletaIdAlvo,
+    nomeAlvo,
+    kmAdicionar,
+    qtdAdicionar = 1
+) {
     const antes = ordenarRanking(atletasAtuais);
     const posAntes = new Map();
     antes.forEach((a, idx) => posAntes.set(a.id, idx + 1));
 
+    const qtdSegura = Math.max(1, Math.round(Number(qtdAdicionar) || 1));
     const existente = atletasAtuais.find((a) => a.id === atletaIdAlvo);
     const novoTotalKm = arredondarKm((Number(existente?.totalKm) || 0) + kmAdicionar);
-    const novaQtd = (Number(existente?.qtdCorridas) || 0) + 1;
+    const novaQtd = (Number(existente?.qtdCorridas) || 0) + qtdSegura;
 
     const listaDepois = existente
         ? atletasAtuais.map((a) =>
@@ -425,9 +563,15 @@ async function lerKmDoPrint(ocrCanvas, onProgresso) {
         }
     });
     const texto = resultado?.data?.text || '';
+    console.debug('[Ruimking OCR]', texto);
+    const dist = parseDistanceKmFromOcrText(texto);
+    const ativ = parseActivityCountFromOcrText(texto);
     return {
         texto,
-        ...parseDistanceKmFromOcrText(texto)
+        ...dist,
+        qtdAtividades: ativ.qtd,
+        detectadoResumo: ativ.detectadoResumo,
+        ehResumoSemNumero: ativ.ehResumoSemNumero
     };
 }
 
@@ -470,6 +614,9 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
     const kmGroupEl = document.getElementById('ruimking-km-group');
     const inputKm = document.getElementById('ruimking-km-input');
     const kmBadgeEl = document.getElementById('ruimking-km-badge');
+    const qtdGroupEl = document.getElementById('ruimking-qtd-group');
+    const inputQtd = document.getElementById('ruimking-qtd-input');
+    const qtdBadgeEl = document.getElementById('ruimking-qtd-badge');
     const feedbackEl = document.getElementById('ruimking-feedback');
     const btnEnviar = document.getElementById('btn-ruimking-enviar');
 
@@ -488,6 +635,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
     let hashAtual = null;
     let thumbAtual = null;
     let kmDetectadoOcr = null;
+    let qtdDetectadaOcr = 1;
     let lendoOcr = false;
     let enviando = false;
 
@@ -773,7 +921,9 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         const temCodigo = !inputCodigo || normalizarCodigoMensal(inputCodigo.value).length >= 4;
         const km = parsearKmTextoUsuario(inputKm.value);
         const kmValido = km !== null && km >= KM_MINIMO_ATIVIDADE && km <= KM_MAXIMO_ATIVIDADE;
-        btnEnviar.disabled = enviando || lendoOcr || !arquivoAtual || !temNome || !temCodigo || !kmValido;
+        const qtd = inputQtd ? parsearQtdAtividadesUsuario(inputQtd.value) : 1;
+        const qtdValida = qtd !== null;
+        btnEnviar.disabled = enviando || lendoOcr || !arquivoAtual || !temNome || !temCodigo || !kmValido || !qtdValida;
     }
 
     function resetarPrint() {
@@ -781,6 +931,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         hashAtual = null;
         thumbAtual = null;
         kmDetectadoOcr = null;
+        qtdDetectadaOcr = 1;
         lendoOcr = false;
         inputFile.value = '';
         previewImg.removeAttribute('src');
@@ -790,6 +941,9 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         kmGroupEl.classList.add('hidden');
         inputKm.value = '';
         kmBadgeEl.textContent = '';
+        if (qtdGroupEl) qtdGroupEl.classList.add('hidden');
+        if (inputQtd) inputQtd.value = '1';
+        if (qtdBadgeEl) qtdBadgeEl.textContent = '';
         limparFeedback();
         atualizarBotaoEnviar();
     }
@@ -878,6 +1032,18 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         atualizarBotaoEnviar();
     });
 
+    if (inputQtd) {
+        inputQtd.addEventListener('input', () => {
+            limparFeedback();
+            const val = parsearQtdAtividadesUsuario(inputQtd.value);
+            if (qtdBadgeEl && val !== null && val !== qtdDetectadaOcr) {
+                qtdBadgeEl.textContent = '✏️ Ajustado manualmente';
+                qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
+            }
+            atualizarBotaoEnviar();
+        });
+    }
+
     async function processarPrintSelecionado(file) {
         if (!file.type.startsWith('image/')) {
             mostrarFeedback('Selecione uma imagem válida (PNG, JPG ou print da tela).', 'erro');
@@ -889,6 +1055,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         hashAtual = null;
         thumbAtual = null;
         kmDetectadoOcr = null;
+        qtdDetectadaOcr = 1;
         lendoOcr = true;
         atualizarBotaoEnviar();
 
@@ -897,6 +1064,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         ocrStatusEl.classList.remove('hidden');
         ocrStatusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparando print e iniciando leitura...';
         kmGroupEl.classList.add('hidden');
+        if (qtdGroupEl) qtdGroupEl.classList.add('hidden');
 
         try {
             const [img, hash] = await Promise.all([
@@ -910,30 +1078,57 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             previewImg.src = thumbDataUrl;
 
             const leitura = await lerKmDoPrint(ocrCanvas, (pct) => {
-                ocrStatusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Lendo distância no print... ${pct}%`;
+                ocrStatusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Lendo dados no print... ${pct}%`;
             });
 
             kmGroupEl.classList.remove('hidden');
+            if (qtdGroupEl) qtdGroupEl.classList.remove('hidden');
+
+            qtdDetectadaOcr = leitura.qtdAtividades || 1;
+            if (inputQtd) inputQtd.value = String(qtdDetectadaOcr);
+            if (qtdBadgeEl) {
+                if (leitura.detectadoResumo) {
+                    qtdBadgeEl.textContent = '✅ Resumo detectado';
+                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
+                } else if (leitura.ehResumoSemNumero) {
+                    qtdBadgeEl.textContent = '⚠️ Resumo — confira a qtd';
+                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
+                } else {
+                    qtdBadgeEl.textContent = 'Padrão (1 corrida)';
+                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
+                }
+            }
+
             if (leitura.km !== null) {
                 kmDetectadoOcr = leitura.km;
                 inputKm.value = leitura.km.toFixed(2).replace('.', ',');
                 kmBadgeEl.textContent = '✅ Detectado automaticamente';
                 kmBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
-                ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Distância encontrada: <strong>${formatarKm(leitura.km, 2)}</strong>. Confira abaixo e clique em ENVIAR!`;
+                if (leitura.detectadoResumo && qtdDetectadaOcr > 1) {
+                    ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Resumo detectado: <strong>${formatarKm(leitura.km, 2)}</strong> em <strong>${formatarQtdCorridas(qtdDetectadaOcr)}</strong>. Confira abaixo e clique em ENVIAR!`;
+                } else {
+                    ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Distância encontrada: <strong>${formatarKm(leitura.km, 2)}</strong>. Confira distância e quantidade de atividades abaixo!`;
+                }
             } else {
                 kmDetectadoOcr = null;
                 inputKm.value = '';
                 kmBadgeEl.textContent = '✏️ Informe manualmente';
                 kmBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
-                ocrStatusEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> Não conseguimos ler os km automaticamente neste print. Digite a distância abaixo:';
+                ocrStatusEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> Não conseguimos ler os km automaticamente neste print. Digite a distância e confirme a quantidade de atividades abaixo:';
                 inputKm.focus();
             }
         } catch (err) {
             console.warn('Falha no OCR do print:', err);
             kmGroupEl.classList.remove('hidden');
+            if (qtdGroupEl) qtdGroupEl.classList.remove('hidden');
+            if (inputQtd) inputQtd.value = '1';
+            if (qtdBadgeEl) {
+                qtdBadgeEl.textContent = 'Padrão (1 corrida)';
+                qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
+            }
             kmBadgeEl.textContent = '✏️ Informe manualmente';
             kmBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
-            ocrStatusEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> Leitura automática indisponível agora. Digite os km da corrida abaixo:';
+            ocrStatusEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> Leitura automática indisponível agora. Digite os km e a quantidade de atividades abaixo:';
             inputKm.focus();
         } finally {
             lendoOcr = false;
@@ -966,6 +1161,12 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             inputKm.focus();
             return;
         }
+        const qtdAtividades = inputQtd ? parsearQtdAtividadesUsuario(inputQtd.value) : 1;
+        if (qtdAtividades === null) {
+            mostrarFeedback(`Informe uma quantidade válida entre ${QTD_MINIMA_ATIVIDADES} e ${QTD_MAXIMA_ATIVIDADES} atividades.`, 'erro');
+            if (inputQtd) inputQtd.focus();
+            return;
+        }
 
         const atletaId = gerarSlugAtleta(nome);
         if (!atletaId) {
@@ -993,13 +1194,15 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
             // 2. Recalcula totais e variações de posição
             const editadoManualmente =
-                kmDetectadoOcr === null || Math.abs(km - kmDetectadoOcr) > 0.01;
+                kmDetectadoOcr === null ||
+                Math.abs(km - kmDetectadoOcr) > 0.01 ||
+                qtdAtividades !== qtdDetectadaOcr;
             const {
                 novoTotalKm,
                 novaQtd,
                 variacoesPorId,
                 atletasQueMudaramPosicao
-            } = calcularRankingComNovaAtividade(atletasMes, atletaId, nome, km);
+            } = calcularRankingComNovaAtividade(atletasMes, atletaId, nome, km, qtdAtividades);
 
             const agoraMs = Date.now();
 
@@ -1008,7 +1211,9 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 atletaId,
                 nome,
                 km,
+                qtdAtividades,
                 kmDetectadoOcr: kmDetectadoOcr,
+                qtdDetectadaOcr: qtdDetectadaOcr,
                 editadoManualmente,
                 printHash: hashAtual,
                 printThumb: thumbAtual || '',
@@ -1058,11 +1263,14 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 // ignora
             }
             if (analytics && typeof logEvent === 'function') {
-                logEvent(analytics, 'ruimking_atividade', { km });
+                logEvent(analytics, 'ruimking_atividade', { km, qtdAtividades });
             }
 
+            const resumoEnvio = qtdAtividades > 1
+                ? `+${formatarKm(km, 2)} (${formatarQtdCorridas(qtdAtividades)})`
+                : `+${formatarKm(km, 2)}`;
             mostrarFeedback(
-                `✔ +${formatarKm(km, 2)} somados! Total de ${nome}: ${formatarKm(novoTotalKm, 1)} (${formatarQtdCorridas(novaQtd)})`,
+                `✔ ${resumoEnvio} somados! Total de ${nome}: ${formatarKm(novoTotalKm, 1)} (${formatarQtdCorridas(novaQtd)})`,
                 'sucesso'
             );
 

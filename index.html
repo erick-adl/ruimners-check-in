@@ -1505,11 +1505,20 @@
 
             <div id="ruimking-km-group" class="ruimking-field hidden">
                 <div class="ruimking-field-head">
-                    <label for="ruimking-km-input">DISTÂNCIA DA CORRIDA (KM)</label>
+                    <label for="ruimking-km-input">DISTÂNCIA (KM)</label>
                     <span id="ruimking-km-badge" class="ruimking-km-badge"></span>
                 </div>
                 <input type="text" id="ruimking-km-input" inputmode="decimal" placeholder="Ex: 10,42" maxlength="8">
-                <span class="ruimking-field-hint">Confira o valor lido no print e ajuste se necessário.</span>
+                <span class="ruimking-field-hint">Confira a quilometragem lida no print e ajuste se necessário.</span>
+            </div>
+
+            <div id="ruimking-qtd-group" class="ruimking-field hidden">
+                <div class="ruimking-field-head">
+                    <label for="ruimking-qtd-input">QUANTIDADE DE ATIVIDADES</label>
+                    <span id="ruimking-qtd-badge" class="ruimking-km-badge"></span>
+                </div>
+                <input type="number" id="ruimking-qtd-input" inputmode="numeric" min="1" max="60" value="1" placeholder="1">
+                <span class="ruimking-field-hint">Está correto? Deixe 1 para treino único ou informe o total se for print de resumo.</span>
             </div>
 
             <div id="ruimking-feedback" class="ruimking-feedback hidden"></div>
