@@ -126,114 +126,6 @@ export function parsearQtdAtividadesUsuario(raw) {
 }
 
 /**
- * Detecta se o print é um resumo com múltiplas atividades (ex.: resumo mensal do Strava
- * "Total de dias de atividade: 8", "Total de atividades: 7", "10 corridas", etc.).
- * Quando não identifica resumo, retorna padrão `{ qtd: 1, detectadoResumo: false, ehResumoSemNumero: false }`.
- */
-export function parseActivityCountFromOcrText(rawText) {
-    const texto = String(rawText || '').replace(/\r/g, '\n');
-    if (!texto.trim()) {
-        return { qtd: 1, detectadoResumo: false, ehResumoSemNumero: false, trecho: null };
-    }
-
-    const linhas = texto
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-    const limparRuido = (str) =>
-        String(str || '')
-            .replace(/[+-]?\s*\d{1,3}(?:[.,]\d+)?\s*%/g, ' ')
-            .replace(/[▲▼△▽]\s*[+-]?\s*\d{1,3}\b/g, ' ')
-            .replace(/\bvs\.?\s*m[eê]s(?:\s+passado)?\b/gi, ' ')
-            .replace(/\bvs\.?\s*last\s+month\b/gi, ' ')
-            .replace(/\bpassado\b/gi, ' ')
-            .replace(/\b20[2-3]\d\b/g, ' ')
-            .replace(/\d{1,2}[:'"]\d{2}(?::\d{2})?/g, ' ')
-            .replace(/\d{1,3}(?:[.,]\d{1,2})?\s*(?:k[mn]|m|h|min|kcal|bpm)\b/gi, ' ');
-
-    const validarQtd = (str) => {
-        const val = Number.parseInt(String(str), 10);
-        if (!Number.isFinite(val) || val < QTD_MINIMA_ATIVIDADES || val > QTD_MAXIMA_ATIVIDADES) {
-            return null;
-        }
-        return val;
-    };
-
-    const regexRotuloResumo =
-        /\b(?:total\s+de\s+dias(?:\s+de\s+at[il1]v\w*)?|dias\s+de\s+at[il1]v\w*|dias\s+at[il1]vos|total\s+de\s+at[il1]v\w*|n[°º]?\s*de\s+at[il1]v\w*|total\s+active\s+days|active\s+days|total\s+activities|total\s+de\s+corridas|at[il1]vidades|activities|corridas|runs)\b/i;
-
-    const regexProximoBloco =
-        /\b(?:dist[aâä]ncia|total\s+distance|distance|tempo\s+total|moving\s+time|eleva[çc][aã]o|elevation|calorias|ritmo|pace)\b/i;
-
-    // 1. Rótulo explícito de resumo: prioriza janela de até 4 linhas abaixo (padrão Strava/Garmin),
-    // parando ao encontrar o próximo bloco (ex.: "Distância total").
-    for (let i = 0; i < linhas.length; i++) {
-        const linha = linhas[i];
-        if (!regexRotuloResumo.test(linha)) continue;
-
-        for (let j = i + 1; j <= Math.min(linhas.length - 1, i + 4); j++) {
-            const linhaAlvo = linhas[j];
-            if (regexProximoBloco.test(linhaAlvo)) break;
-
-            const limpa = limparRuido(linhaAlvo);
-            const mInicio = limpa.match(/^\s*[^0-9A-Za-z]{0,4}(\d{1,2})\b/);
-            if (mInicio) {
-                const qtd = validarQtd(mInicio[1]);
-                if (qtd !== null) {
-                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${linha}: ${mInicio[1]}` };
-                }
-            }
-            const mQualquer = limpa.match(/\b(\d{1,2})\b/);
-            if (mQualquer) {
-                const qtd = validarQtd(mQualquer[1]);
-                if (qtd !== null) {
-                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${linha}: ${mQualquer[1]}` };
-                }
-            }
-        }
-
-        // Fallback: número na mesma linha do rótulo (ex.: "Atividades: 7"), já sem variações %/setas
-        const mesmaLinhaLimpa = limparRuido(linha)
-            .replace(regexRotuloResumo, ' ')
-            .replace(/(?:^|\s)[AawWvV]\s*[+-]?\d{1,3}\b/g, ' ');
-        const mMesma = mesmaLinhaLimpa.match(/\b(\d{1,2})\b/);
-        if (mMesma) {
-            const qtd = validarQtd(mMesma[1]);
-            if (qtd !== null) {
-                return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: linha };
-            }
-        }
-
-        // Fallback: número isolado na linha imediatamente acima (ex.: "7\nAtividades")
-        if (i > 0) {
-            const antLimpa = limparRuido(linhas[i - 1]);
-            const mAnt = antLimpa.match(/^\s*(\d{1,2})\s*$/);
-            if (mAnt) {
-                const qtd = validarQtd(mAnt[1]);
-                if (qtd !== null) {
-                    return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: `${mAnt[1]} ${linha}` };
-                }
-            }
-        }
-    }
-
-    // 2. Padrão direto "<N> atividades" / "<N> corridas" / "<N> dias ativos"
-    const textoLimpo = limparRuido(texto);
-    const mDireto = textoLimpo.match(/\b(\d{1,2})\s+(?:at[il1]vidades|corridas|treinos|dias\s+at[il1]vos|activities|runs)\b/i);
-    if (mDireto) {
-        const qtd = validarQtd(mDireto[1]);
-        if (qtd !== null) {
-            return { qtd, detectadoResumo: true, ehResumoSemNumero: false, trecho: mDireto[0] };
-        }
-    }
-
-    // 3. Detecta se o print claramente é um resumo mensal mesmo sem ter conseguido ler o dígito da quantidade
-    const pareceResumo = /\b(?:dist[aâä]ncia\s+total|total\s+distance|tempo\s+total|principal\s+esporte|vs\.?\s*m[eê]s\s+passado|total\s+de\s+dias)\b/i.test(texto);
-    return { qtd: 1, detectadoResumo: false, ehResumoSemNumero: pareceResumo, trecho: null };
-}
-
-/**
  * Extrai a distância em km a partir do texto retornado pelo OCR de um print de corrida
  * (Strava, Garmin Connect, Nike Run Club, Apple Fitness, Samsung Health, Adidas Running, etc.).
  */
@@ -563,15 +455,9 @@ async function lerKmDoPrint(ocrCanvas, onProgresso) {
         }
     });
     const texto = resultado?.data?.text || '';
-    console.debug('[Ruimking OCR]', texto);
-    const dist = parseDistanceKmFromOcrText(texto);
-    const ativ = parseActivityCountFromOcrText(texto);
     return {
         texto,
-        ...dist,
-        qtdAtividades: ativ.qtd,
-        detectadoResumo: ativ.detectadoResumo,
-        ehResumoSemNumero: ativ.ehResumoSemNumero
+        ...parseDistanceKmFromOcrText(texto)
     };
 }
 
@@ -635,7 +521,6 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
     let hashAtual = null;
     let thumbAtual = null;
     let kmDetectadoOcr = null;
-    let qtdDetectadaOcr = 1;
     let lendoOcr = false;
     let enviando = false;
 
@@ -931,7 +816,6 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         hashAtual = null;
         thumbAtual = null;
         kmDetectadoOcr = null;
-        qtdDetectadaOcr = 1;
         lendoOcr = false;
         inputFile.value = '';
         previewImg.removeAttribute('src');
@@ -1036,9 +920,14 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         inputQtd.addEventListener('input', () => {
             limparFeedback();
             const val = parsearQtdAtividadesUsuario(inputQtd.value);
-            if (qtdBadgeEl && val !== null && val !== qtdDetectadaOcr) {
-                qtdBadgeEl.textContent = '✏️ Ajustado manualmente';
-                qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
+            if (qtdBadgeEl && val !== null) {
+                if (val === 1) {
+                    qtdBadgeEl.textContent = 'Padrão (1 corrida)';
+                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
+                } else {
+                    qtdBadgeEl.textContent = '✏️ Editado manualmente';
+                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
+                }
             }
             atualizarBotaoEnviar();
         });
@@ -1055,7 +944,6 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
         hashAtual = null;
         thumbAtual = null;
         kmDetectadoOcr = null;
-        qtdDetectadaOcr = 1;
         lendoOcr = true;
         atualizarBotaoEnviar();
 
@@ -1078,25 +966,15 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
             previewImg.src = thumbDataUrl;
 
             const leitura = await lerKmDoPrint(ocrCanvas, (pct) => {
-                ocrStatusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Lendo dados no print... ${pct}%`;
+                ocrStatusEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Lendo distância no print... ${pct}%`;
             });
 
             kmGroupEl.classList.remove('hidden');
             if (qtdGroupEl) qtdGroupEl.classList.remove('hidden');
-
-            qtdDetectadaOcr = leitura.qtdAtividades || 1;
-            if (inputQtd) inputQtd.value = String(qtdDetectadaOcr);
+            if (inputQtd) inputQtd.value = '1';
             if (qtdBadgeEl) {
-                if (leitura.detectadoResumo) {
-                    qtdBadgeEl.textContent = '✅ Resumo detectado';
-                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
-                } else if (leitura.ehResumoSemNumero) {
-                    qtdBadgeEl.textContent = '⚠️ Resumo — confira a qtd';
-                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--manual';
-                } else {
-                    qtdBadgeEl.textContent = 'Padrão (1 corrida)';
-                    qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
-                }
+                qtdBadgeEl.textContent = 'Padrão (1 corrida)';
+                qtdBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
             }
 
             if (leitura.km !== null) {
@@ -1104,11 +982,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 inputKm.value = leitura.km.toFixed(2).replace('.', ',');
                 kmBadgeEl.textContent = '✅ Detectado automaticamente';
                 kmBadgeEl.className = 'ruimking-km-badge ruimking-km-badge--ok';
-                if (leitura.detectadoResumo && qtdDetectadaOcr > 1) {
-                    ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Resumo detectado: <strong>${formatarKm(leitura.km, 2)}</strong> em <strong>${formatarQtdCorridas(qtdDetectadaOcr)}</strong>. Confira abaixo e clique em ENVIAR!`;
-                } else {
-                    ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Distância encontrada: <strong>${formatarKm(leitura.km, 2)}</strong>. Confira distância e quantidade de atividades abaixo!`;
-                }
+                ocrStatusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Distância encontrada: <strong>${formatarKm(leitura.km, 2)}</strong>. Confira a distância e a quantidade de atividades abaixo!`;
             } else {
                 kmDetectadoOcr = null;
                 inputKm.value = '';
@@ -1194,9 +1068,7 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
 
             // 2. Recalcula totais e variações de posição
             const editadoManualmente =
-                kmDetectadoOcr === null ||
-                Math.abs(km - kmDetectadoOcr) > 0.01 ||
-                qtdAtividades !== qtdDetectadaOcr;
+                kmDetectadoOcr === null || Math.abs(km - kmDetectadoOcr) > 0.01;
             const {
                 novoTotalKm,
                 novaQtd,
@@ -1213,7 +1085,6 @@ export function initRuimking({ db, firestoreApi, analytics, logEvent }) {
                 km,
                 qtdAtividades,
                 kmDetectadoOcr: kmDetectadoOcr,
-                qtdDetectadaOcr: qtdDetectadaOcr,
                 editadoManualmente,
                 printHash: hashAtual,
                 printThumb: thumbAtual || '',
